@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 (Nov 23, 2026)
+- Auto-play: the next track starts when one ends, following the list on screen (playlist, search, filter). Toggle with the button or L.
+- Shuffle over the list on screen, no repeats until every track has played. Toggle with the button or X.
+- Next / previous buttons (N / B). The selection follows playback unless you clicked away to tag another track.
+
 ## 1.4.1 (Nov 23, 2026)
 - When a track won't play, the app now says why: macOS blocking access to the drive (with where to allow it), drive not connected, or file missing.
 - Launcher log now includes the app's own output.

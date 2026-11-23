@@ -32,6 +32,8 @@ Without the app: `python3.13 app.py`, then open http://localhost:8765.
 | C | Comment note |
 | ← / → | Jump 16 bars |
 | ⌘Z | Undo |
+| N / B | Next / previous track |
+| X / L | Shuffle / auto-play on or off |
 
 ## Where things live
 

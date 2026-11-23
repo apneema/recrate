@@ -604,6 +604,9 @@ class Handler(BaseHTTPRequestHandler):
                         S.settings["quick"] = [str(x) for x in b["quick"]][:5]
                     if "recent" in b:
                         S.settings["recent"] = [str(x) for x in b["recent"]][:3]
+                    if "player" in b:
+                        S.settings["player"] = {"shuffle": bool(b["player"].get("shuffle")),
+                                                "auto": bool(b["player"].get("auto", True))}
                     if "collapsed" in b:
                         S.settings["collapsed"] = [str(x) for x in b["collapsed"]][:200]
                     S._save("settings.json", S.settings)
