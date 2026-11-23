@@ -607,6 +607,11 @@ class Handler(BaseHTTPRequestHandler):
                     if "player" in b:
                         S.settings["player"] = {"shuffle": bool(b["player"].get("shuffle")),
                                                 "auto": bool(b["player"].get("auto", True))}
+                    if "keys" in b and isinstance(b["keys"], dict):
+                        S.settings["keys"] = {str(k): [str(x) for x in v][:4] for k, v in b["keys"].items() if isinstance(v, list)}
+                    if "custom" in b and isinstance(b["custom"], list):
+                        S.settings["custom"] = [{k: ([str(x) for x in v][:4] if k == "keys" else v if isinstance(v, (int, float)) else str(v))
+                                                 for k, v in c.items()} for c in b["custom"] if isinstance(c, dict)][:100]
                     if "collapsed" in b:
                         S.settings["collapsed"] = [str(x) for x in b["collapsed"]][:200]
                     S._save("settings.json", S.settings)

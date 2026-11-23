@@ -35,6 +35,8 @@ Without the app: `python3.13 app.py`, then open http://localhost:8765.
 | N / B | Next / previous track |
 | X / L | Shuffle / auto-play on or off |
 
+These are the defaults. Change any of them, or add your own (a specific playlist, a comment word, mood + stars in one press, jump to a cue), under ⚙ Settings.
+
 ## Where things live
 
 - Your settings and unsynced edits: `data/` (not in git)

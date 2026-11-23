@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 (Nov 23, 2026)
+- Settings (⚙ in the top bar): change any keyboard shortcut, give an action several keys, or remove one. A key does one thing, so taking a key moves it from whatever had it. Reset one or all.
+- Your own shortcuts: add/remove a specific playlist, toggle a comment word, set mood + stars in one press, jump to cue A–D.
+- Key hints on the tag panel follow your bindings.
+
 ## 1.5.0 (Nov 23, 2026)
 - Auto-play: the next track starts when one ends, following the list on screen (playlist, search, filter). Toggle with the button or L.
 - Shuffle over the list on screen, no repeats until every track has played. Toggle with the button or X.

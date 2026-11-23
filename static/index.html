@@ -31,6 +31,17 @@ nav{border-right:1px solid var(--line);background:var(--panel);overflow:auto;pad
 .navi .pin{margin-left:4px;opacity:0;border:0;background:transparent;color:var(--faint);padding:0 4px}
 .navi:hover .pin,.navi .pin.on{opacity:1}.navi .pin.on{color:var(--text)}
 .kbd{font:11px "JetBrains Mono",ui-monospace,Menlo,monospace;min-width:20px;height:20px;padding:0 4px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #3A3F4A;border-radius:4px;color:var(--muted)}
+.kbd.big{height:24px;min-width:28px;cursor:pointer;background:transparent;color:var(--text)}
+.kbd.big:hover{border-color:var(--muted)}
+.krow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #22262E}
+.kkeys{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.kchip{display:inline-flex;align-items:center}
+.kx,.kadd{background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 4px}
+.kx:hover,.kadd:hover{color:var(--text)}
+.sec.rec{background:#1E2A44;border-radius:6px;padding:10px}
+.draft{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 0}
+.draft label{display:flex;gap:6px;align-items:center;font-size:13px}
+.draft select,.draft input{background:#14171C;color:var(--text);border:1px solid #3A3F4A;border-radius:4px;padding:4px 6px}
 .sw{width:12px;height:12px;border-radius:3px;flex:none}
 main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .toolbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
@@ -121,6 +132,7 @@ button.navh:hover{color:var(--text2)}
       <span><strong id="pcount" style="color:var(--text)">0</strong> changes not synced</span>
       <button class="btn" id="reload" title="Re-read rekordbox">Reload</button>
       <button class="btn primary" id="syncbtn">Sync to rekordbox</button>
+      <button class="btn" id="setbtn" title="Settings: keyboard shortcuts" aria-label="Settings">⚙</button>
       <button class="btn" id="quitbtn" title="Stop DJ Library (unsynced edits are kept)">Quit</button>
     </div>
   </header>
@@ -359,7 +371,7 @@ function renderNav() {
   h += sec('energy', 'Energy', [5, 3, 1].map((s) => navi('★'.repeat(s) + '  ' + STAR_DESC[s], 'stars', s, count((t) => t.stars === s))).join(''));
   const quick = L.settings.quick.filter((id) => L.playlists.some((p) => p.id === id));
   h += sec('quick', 'Quick playlists', (quick.length ? '' : '<div class="help" style="padding:0 8px">Pin up to 5 playlists below (📌 on hover) to get Q W E R T keys.</div>')
-        + quick.map((id, i) => navi(plName(id), 'pl', id, count((t) => t.pl.includes(id)), `<span class="kbd">${QKEYS[i]}</span>`)).join(''));
+        + quick.map((id, i) => navi(plName(id), 'pl', id, count((t) => t.pl.includes(id)), `<span class="kbd">${esc(keyLabel('quick' + (i + 1)))}</span>`)).join(''));
   h += sec('playlists', 'Playlists', tree('root', 0) + '<button class="navi" id="newpl" style="border:1px dashed #3A3F4A;margin-top:6px">+ New playlist</button>');
   $('#nav').innerHTML = h;
   function tree(parent, depth) {
@@ -457,7 +469,7 @@ function renderPanel() {
   h += '</div>';
   h += `<div><div class="lab"><b>Mood</b><span>1–8 · 0 clears</span></div><div class="moods">`;
   L.moods.forEach((m) => { const s = state(ts, (t) => t.color === m.n);
-    h += `<button class="mood ${s}" style="background:${m.hex}" data-mood="${m.n}" title="${esc(m.mood + ' (' + m.color + '): ' + m.desc)}" aria-pressed="${s === 'on'}"><span class="k">${m.n}</span><span class="m">${esc(m.mood)}</span></button>`; });
+    h += `<button class="mood ${s}" style="background:${m.hex}" data-mood="${m.n}" title="${esc(m.mood + ' (' + m.color + '): ' + m.desc)}" aria-pressed="${s === 'on'}"><span class="k">${esc(keyLabel('mood' + m.n))}</span><span class="m">${esc(m.mood)}</span></button>`; });
   h += `</div><div class="moodtxt">${cm ? '<b style="color:var(--text)">' + esc(cm.mood) + '</b>: ' + esc(cm.desc) : (one ? 'No mood yet' : '')}</div></div>`;
   h += `<div><div class="lab"><b>Energy</b><span>⇧1 · ⇧3 · ⇧5 · ⇧0 clears</span></div><div class="grid3">`;
   for (const n of [1, 3, 5]) { const s = state(ts, (t) => t.stars === n);
@@ -470,12 +482,12 @@ function renderPanel() {
   if (recent.length) {
     h += `<div class="help" style="margin-top:-2px">Recently added to</div>`;
     recent.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
-      h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${RKEYS[i]}</span>${esc(plName(id))}<span class="st">${s === 'on' ? 'Added' : s === 'part' ? 'Some' : ''}</span></button>`; });
+      h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('recent' + (i + 1)))}</span>${esc(plName(id))}<span class="st">${s === 'on' ? 'Added' : s === 'part' ? 'Some' : ''}</span></button>`; });
     if (quick.length) h += `<div class="help" style="margin-top:4px">Pinned</div>`;
   }
   quick.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
-    h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${QKEYS[i]}</span>${esc(plName(id))}<span class="st">${s === 'on' ? 'Added' : s === 'part' ? 'Some' : ''}</span></button>`; });
-  h += `<button class="qbtn" id="openpicker"><span class="kbd">P</span>Any playlist…</button></div>`;
+    h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('quick' + (i + 1)))}</span>${esc(plName(id))}<span class="st">${s === 'on' ? 'Added' : s === 'part' ? 'Some' : ''}</span></button>`; });
+  h += `<button class="qbtn" id="openpicker"><span class="kbd">${esc(keyLabel('picker'))}</span>Any playlist…</button></div>`;
   if (one) {
     const sug = suggestPl(one);
     if (sug.length) {
@@ -755,37 +767,181 @@ $('#prevbtn').onclick = playPrev;
 $('#shufbtn').onclick = () => { setPlayer({shuffle:!PLR().shuffle}); shufQ = []; toast(PLR().shuffle ? 'Shuffle on' : 'Shuffle off'); };
 $('#autobtn').onclick = () => { setPlayer({auto:!PLR().auto}); toast(PLR().auto ? 'Auto-play on' : 'Auto-play off'); };
 
-// ---------------------------------------------------------------- keyboard
+// ---------------------------------------------------------------- keyboard: every action has a binding you can change
+// A key is written like "Shift+3", "Q", "Space", "Cmd+Z" (layout-independent, from the physical key).
+const CODE_NAMES = {Space:'Space', Slash:'/', Backslash:'\\', Comma:',', Period:'.', Semicolon:';', Quote:"'", BracketLeft:'[', BracketRight:']',
+  Minus:'-', Equal:'=', Backquote:'`', Enter:'Enter', Tab:'Tab', Escape:'Esc', Backspace:'⌫', ArrowUp:'↑', ArrowDown:'↓', ArrowLeft:'←', ArrowRight:'→'};
+function comboOf(e) {
+  let k = e.code;
+  if (/^Key[A-Z]$/.test(k)) k = k.slice(3); else if (/^Digit\d$/.test(k)) k = k.slice(5); else if (/^Numpad\d$/.test(k)) k = 'Num' + k.slice(6);
+  else if (/^F\d+$/.test(k)) k = k; else k = CODE_NAMES[k] || k;
+  if (['ShiftLeft','ShiftRight','MetaLeft','MetaRight','ControlLeft','ControlRight','AltLeft','AltRight','CapsLock'].includes(e.code)) return null;
+  return (e.metaKey ? 'Cmd+' : '') + (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Opt+' : '') + (e.shiftKey ? 'Shift+' : '') + k;
+}
+const pretty = (c) => c.replace('Cmd+', '⌘').replace('Ctrl+', '⌃').replace('Opt+', '⌥').replace('Shift+', '⇧');
+function jumpCue(name) {
+  const id = cursor || playingId; if (!id) return;
+  const c = (waveId === id ? cueMarks() : []).find((m) => m.name === name && m.kind !== 'memory');
+  if (!c) return toast('No cue ' + name + ' on this track');
+  if (id !== playingId) playTrack(id, c.t); else { audio.currentTime = c.t; if (audio.paused) audio.play(); }
+}
+const ACTIONS = [];
+const act = (id, group, label, keys, fn) => ACTIONS.push({id, group, label, keys, fn});
+act('play', 'Playback', 'Play / pause', ['Space'], togglePlay);
+act('nexttrack', 'Playback', 'Next track', ['N'], () => playNext(false));
+act('prevtrack', 'Playback', 'Previous track', ['B'], playPrev);
+act('fwd16', 'Playback', 'Jump 16 bars forward', ['→'], () => jumpBars(16));
+act('back16', 'Playback', 'Jump 16 bars back', ['←'], () => jumpBars(-16));
+act('shuffle', 'Playback', 'Shuffle on / off', ['X'], () => $('#shufbtn').click());
+act('auto', 'Playback', 'Auto-play on / off', ['L'], () => $('#autobtn').click());
+for (const n of ['A','B','C','D']) act('cue' + n, 'Playback', 'Jump to cue ' + n, [], () => jumpCue(n));
+act('down', 'Navigate', 'Next row', ['J', '↓'], () => moveCursor(1));
+act('up', 'Navigate', 'Previous row', ['K', '↑'], () => moveCursor(-1));
+act('search', 'Navigate', 'Search', ['/'], () => $('#q').focus());
+act('undo', 'Navigate', 'Undo', ['Cmd+Z', 'Ctrl+Z'], undo);
+act('sync', 'Navigate', 'Open Sync', [], openSync);
+for (let n = 1; n <= 8; n++) act('mood' + n, 'Mood & stars', 'Mood: ' + ['Romantic','Aggro','Groovy','Poppy','Organic','Fresh','Moody','Dark'][n - 1], [String(n)], () => setMood(n));
+act('mood0', 'Mood & stars', 'Clear mood', ['0'], () => setMood(0));
+for (const n of [1, 3, 5]) act('stars' + n, 'Mood & stars', 'Stars: ' + '★'.repeat(n), ['Shift+' + n], () => setStars(n));
+act('stars0', 'Mood & stars', 'Clear stars', ['Shift+0'], () => setStars(0));
+['Q','W','E','R','T'].forEach((k, i) => act('quick' + (i + 1), 'Playlists', 'Pinned playlist ' + (i + 1), [k], () => {
+  const id = (L.settings.quick || []).filter((x) => L.playlists.some((p) => p.id === x))[i]; if (id) togglePl(id); else toast('Nothing pinned in slot ' + (i + 1)); }));
+['A','S','D'].forEach((k, i) => act('recent' + (i + 1), 'Playlists', 'Recent playlist ' + (i + 1), [k], () => {
+  const id = recentPl()[i]; if (id) togglePl(id); else toast('No recent playlist ' + (i + 1)); }));
+act('picker', 'Playlists', 'Any playlist (search / create)', ['P'], openPicker);
+act('note', 'Tagging', 'Comment note', ['C'], () => { const n = $('#note'); if (n) n.focus(); });
+
+const CUSTOM_TYPES = {
+  playlist: (c) => ({label:'Add / remove: ' + plName(c.pl), fn:() => togglePl(c.pl)}),
+  vibe: (c) => ({label:'Toggle word: ' + c.word, fn:() => toggleVibe(c.word)}),
+  moodstars: (c) => ({label:'Set ' + ((moodOf(+c.mood) || {}).mood || 'no mood') + ' + ' + (c.stars ? '★'.repeat(c.stars) : 'no stars'),
+    fn:() => { const ts = sel(); if (!ts.length) return; edit(ts.flatMap((t) => [{id:t.id, field:'color', value:+c.mood}, {id:t.id, field:'stars', value:+c.stars}]), 'Set ' + ((moodOf(+c.mood) || {}).mood || '') + ' ' + '★'.repeat(c.stars)); }}),
+  cue: (c) => ({label:'Jump to cue ' + c.cue, fn:() => jumpCue(c.cue)}),
+};
+function bindings() {  // combo -> {id, label, fn}
+  const over = L.settings.keys || {}, map = {};
+  for (const a of ACTIONS) for (const k of (over[a.id] ?? a.keys)) map[k] = a;
+  for (const c of (L.settings.custom || [])) { const t = CUSTOM_TYPES[c.type]; if (t) for (const k of c.keys || []) map[k] = {id:c.id, ...t(c)}; }
+  return map;
+}
+const keysFor = (id) => { const a = ACTIONS.find((x) => x.id === id); return a ? ((L.settings.keys || {})[id] ?? a.keys) : []; };
+const keyLabel = (id) => pretty(keysFor(id)[0] || '');
+
 document.addEventListener('keydown', (e) => {
   if ($('.modal')) return;
-  const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); return undo(); }
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
-  const code = e.code, digit = /^Digit(\d)$/.exec(code);
-  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
-  else if (e.key === 'j' || e.key === 'ArrowDown') { e.preventDefault(); moveCursor(1); }
-  else if (e.key === 'k' || e.key === 'ArrowUp') { e.preventDefault(); moveCursor(-1); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); jumpBars(16); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); jumpBars(-16); }
-  else if (digit && e.shiftKey) { const n = +digit[1]; if ([0, 1, 3, 5].includes(n)) setStars(n); }
-  else if (digit) { const n = +digit[1]; if (n <= 8) setMood(n); }
-  else if (QKEYS.includes(e.key.toUpperCase()) && !e.shiftKey) {
-    const i = QKEYS.indexOf(e.key.toUpperCase()); const id = L.settings.quick.filter((x) => L.playlists.some((p) => p.id === x))[i];
-    if (id) togglePl(id); else toast('No playlist pinned to ' + QKEYS[i]);
-  }
-  else if (RKEYS.includes(e.key.toUpperCase()) && !e.shiftKey) {
-    const id = recentPl()[RKEYS.indexOf(e.key.toUpperCase())];
-    if (id) togglePl(id); else toast('No recent playlist on ' + e.key.toUpperCase());
-  }
-  else if (e.key === 'p') { e.preventDefault(); openPicker(); }
-  else if (e.key === 'n') playNext(false);
-  else if (e.key === 'b') playPrev();
-  else if (e.key === 'x') $('#shufbtn').click();
-  else if (e.key === 'l') $('#autobtn').click();
-  else if (e.key === 'c') { const n = $('#note'); if (n) { e.preventDefault(); n.focus(); } }
-  else if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+  const c = comboOf(e); if (!c) return;
+  const a = bindings()[c];
+  if (a) { e.preventDefault(); a.fn(); }
 });
+
+// ---------------------------------------------------------------- settings: shortcuts
+$('#setbtn').onclick = openSettings;
+function openSettings() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div class="dlg" role="dialog" aria-labelledby="sett" style="max-width:760px"></div>';
+  document.body.appendChild(m);
+  let recording = null;   // {id, custom, replaceIndex}
+  let draft = null;       // new custom shortcut being made
+  const keys = () => (L.settings.keys = L.settings.keys || {});
+  const save = () => saveSettings({keys:L.settings.keys || {}, custom:L.settings.custom || []}).then(() => { renderNav(); renderPanel(); });
+  const owner = (combo, exceptId) => {
+    for (const a of ACTIONS) if (a.id !== exceptId && keysFor(a.id).includes(combo)) return {id:a.id, label:a.label, custom:false};
+    for (const c of (L.settings.custom || [])) if (c.id !== exceptId && (c.keys || []).includes(combo)) return {id:c.id, label:CUSTOM_TYPES[c.type](c).label, custom:true};
+    return null;
+  };
+  const chips = (list, id, custom) => list.map((k, i) => `<span class="kchip"><button class="kbd big" data-rec="${esc(id)}" data-i="${i}" data-c="${custom ? 1 : ''}" title="Click, then press a new key">${esc(pretty(k))}</button><button class="kx" data-del="${esc(id)}" data-i="${i}" data-c="${custom ? 1 : ''}" aria-label="Remove ${esc(pretty(k))}">×</button></span>`).join('')
+      + `<button class="kadd" data-rec="${esc(id)}" data-i="-1" data-c="${custom ? 1 : ''}">+ key</button>`;
+  const draw = () => {
+    let h = '<div class="hd"><h2 id="sett">Settings</h2><div class="help">Keyboard shortcuts. Click a key to change it, × to remove it, + key to add another. Saved right away.</div></div>';
+    if (recording) h += `<div class="sec rec">Press the new key for <b>${esc(recording.label)}</b>… <span class="help">Esc cancels</span></div>`;
+    h += '<div class="sec"><div class="navh" style="padding:0 0 6px">Your shortcuts</div>';
+    const cs = L.settings.custom || [];
+    if (!cs.length && !draft) h += '<div class="help">None yet. Make one: add a track to a specific playlist, toggle a word, set mood + stars in one go, or jump to a cue.</div>';
+    for (const c of cs) h += `<div class="krow"><span>${esc(CUSTOM_TYPES[c.type](c).label)}</span><span class="kkeys">${chips(c.keys || [], c.id, true)}<button class="kx" data-rmc="${esc(c.id)}" title="Delete this shortcut">Delete</button></span></div>`;
+    if (draft) {
+      const pls = realPl().map((p) => `<option value="${esc(p.id)}"${draft.pl === p.id ? ' selected' : ''}>${esc(plPath(p.id))}</option>`).join('');
+      h += `<div class="draft"><label>Does <select id="dtype"><option value="playlist">Add / remove a playlist</option><option value="vibe">Toggle a comment word</option><option value="moodstars">Set mood + stars</option><option value="cue">Jump to a cue</option></select></label>`;
+      if (draft.type === 'playlist') h += `<label>Playlist <select id="dpl">${pls}</select></label>`;
+      if (draft.type === 'vibe') h += `<label>Word <input id="dword" value="${esc(draft.word || '')}" placeholder="e.g. Trippy" list="vibelist"><datalist id="vibelist">${L.vibes.map((v) => `<option value="${esc(v)}">`).join('')}</datalist></label>`;
+      if (draft.type === 'moodstars') h += `<label>Mood <select id="dmood">${L.moods.map((x) => `<option value="${x.n}"${+draft.mood === x.n ? ' selected' : ''}>${esc(x.mood)}</option>`).join('')}</select></label><label>Stars <select id="dstars">${[1,3,5].map((n) => `<option value="${n}"${+draft.stars === n ? ' selected' : ''}>${'★'.repeat(n)}</option>`).join('')}</select></label>`;
+      if (draft.type === 'cue') h += `<label>Cue <select id="dcue">${['A','B','C','D'].map((n) => `<option${draft.cue === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+      h += `<button class="btn primary" id="dsave">Choose key…</button><button class="btn" id="dcancel">Cancel</button></div>`;
+    } else h += '<button class="btn" id="newsc" style="margin-top:8px">+ New shortcut</button>';
+    h += '</div>';
+    for (const g of ['Playback', 'Navigate', 'Mood & stars', 'Playlists', 'Tagging']) {
+      h += `<div class="sec"><div class="navh" style="padding:0 0 6px">${g}</div>`;
+      for (const a of ACTIONS.filter((x) => x.group === g)) {
+        const changed = (L.settings.keys || {})[a.id] !== undefined;
+        h += `<div class="krow"><span>${esc(a.label)}</span><span class="kkeys">${chips(keysFor(a.id), a.id, false)}${changed ? `<button class="kx" data-reset="${a.id}" title="Back to default">Reset</button>` : ''}</span></div>`;
+      }
+      h += '</div>';
+    }
+    h += '<div class="ft"><button class="btn" id="resetall">Reset all to defaults</button><span style="flex:1"></span><button class="btn primary" id="sclose">Done</button></div>';
+    m.querySelector('.dlg').innerHTML = h;
+    if (draft) { const t = m.querySelector('#dtype'); t.value = draft.type; }
+  };
+  const readDraft = () => {
+    const v = (sel) => (m.querySelector(sel) || {}).value;
+    draft.type = v('#dtype') || draft.type;
+    if (draft.type === 'playlist') draft.pl = v('#dpl') || draft.pl || (realPl()[0] || {}).id;
+    if (draft.type === 'vibe') draft.word = (v('#dword') || '').trim();
+    if (draft.type === 'moodstars') { draft.mood = +(v('#dmood') || 1); draft.stars = +(v('#dstars') || 5); }
+    if (draft.type === 'cue') draft.cue = v('#dcue') || 'B';
+  };
+  const assign = (combo) => {
+    const r = recording; recording = null;
+    const o = owner(combo, r.id);
+    if (o) {   // a key does one thing: take it from whatever had it
+      if (o.custom) { const c = L.settings.custom.find((x) => x.id === o.id); c.keys = c.keys.filter((k) => k !== combo); }
+      else keys()[o.id] = keysFor(o.id).filter((k) => k !== combo);
+      toast(pretty(combo) + ' moved from “' + o.label + '”', 2500);
+    }
+    if (r.custom) {
+      const c = L.settings.custom.find((x) => x.id === r.id); const list = [...(c.keys || [])];
+      r.i >= 0 ? list.splice(r.i, 1, combo) : list.push(combo); c.keys = [...new Set(list)];
+    } else {
+      const list = [...keysFor(r.id)]; r.i >= 0 ? list.splice(r.i, 1, combo) : list.push(combo); keys()[r.id] = [...new Set(list)];
+    }
+    save(); draw();
+  };
+  const onKey = (e) => {
+    if (!recording) { if (e.key === 'Escape') { e.preventDefault(); close(); } return; }
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === 'Escape') { recording = null; return draw(); }
+    const c = comboOf(e); if (c) assign(c);
+  };
+  const close = () => { m.remove(); document.removeEventListener('keydown', onKey, true); };
+  document.addEventListener('keydown', onKey, true);
+  m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  m.addEventListener('change', (e) => { if (draft && e.target.closest('.draft')) { readDraft(); if (e.target.id === 'dtype') draw(); } });
+  m.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.rec) {
+      const custom = !!b.dataset.c, id = b.dataset.rec;
+      const label = custom ? CUSTOM_TYPES[L.settings.custom.find((x) => x.id === id).type](L.settings.custom.find((x) => x.id === id)).label : ACTIONS.find((a) => a.id === id).label;
+      recording = {id, custom, i:+b.dataset.i, label}; draw();
+    } else if (b.dataset.del) {
+      if (b.dataset.c) { const c = L.settings.custom.find((x) => x.id === b.dataset.del); c.keys.splice(+b.dataset.i, 1); }
+      else { const list = [...keysFor(b.dataset.del)]; list.splice(+b.dataset.i, 1); keys()[b.dataset.del] = list; }
+      save(); draw();
+    } else if (b.dataset.reset) { delete keys()[b.dataset.reset]; save(); draw(); }
+    else if (b.dataset.rmc) { L.settings.custom = L.settings.custom.filter((x) => x.id !== b.dataset.rmc); save(); draw(); }
+    else if (b.id === 'newsc') { draft = {type:'playlist', pl:(realPl()[0] || {}).id}; draw(); }
+    else if (b.id === 'dcancel') { draft = null; draw(); }
+    else if (b.id === 'dsave') {
+      readDraft();
+      if (draft.type === 'vibe' && !draft.word) return toast('Type a word first');
+      if (draft.type === 'playlist' && !draft.pl) return toast('No playlists yet');
+      const c = {id:'c' + Date.now(), keys:[], ...draft}; L.settings.custom = [...(L.settings.custom || []), c]; draft = null;
+      recording = {id:c.id, custom:true, i:-1, label:CUSTOM_TYPES[c.type](c).label}; draw();
+    }
+    else if (b.id === 'resetall') { if (confirm('Put every built-in shortcut back to its default? Your own shortcuts stay.')) { L.settings.keys = {}; save(); draw(); } }
+    else if (b.id === 'sclose') close();
+  });
+  draw();
+}
 
 // ---------------------------------------------------------------- sync
 $('#reload').onclick = async () => { await load(true); toast('Re-read rekordbox'); };
