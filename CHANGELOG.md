@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.0 (Nov 23, 2026)
+- Playlist suggestions in the tag panel: up to 3 playlists where you usually put tracks of the same genre (strongest signal), mood and stars, with the reason shown. Playlists that hold a bit of everything are left out.
+
 ## 1.3.0 (Nov 23, 2026)
 - Suggested hot cues A–D on tracks with no cues: B = drop 1, A = 32 bars before; D = drop 2, C = 32 bars before. Drops come from rekordbox's phrase analysis, falling back to energy jumps. Shown on the waveform and in the tag panel (preview only).
 - Waveform colors match rekordbox's RGB mode.

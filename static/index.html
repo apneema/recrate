@@ -68,6 +68,7 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .chip{height:28px;padding:0 11px;border-radius:14px;border:1px solid #3A3F4A;background:transparent;color:var(--text2);font-size:13px}
 .chip.on{background:var(--text);color:#0E0F12;border-color:var(--text)}.chip.part{border-color:var(--text);color:var(--text)}
 .chip.custom{border-style:dashed}
+.chip.sugg{border-color:#4E7A57;color:#9FE0AC}.chip.sugg:hover{background:#1F2A22}
 .field{display:flex;flex-direction:column;gap:6px;margin-top:10px;font-size:13px;color:var(--muted)}
 .field input{height:34px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);padding:0 10px}
 .preview{margin-top:10px;border-radius:8px;background:var(--field);padding:9px 11px;font:12px "JetBrains Mono",ui-monospace,Menlo,monospace;color:var(--text2);word-break:break-word}
@@ -169,7 +170,7 @@ async function api(path, body) {
 }
 async function load(reload) {
   L = await api('/api/library' + (reload ? '?reload=1' : ''));
-  byId = new Map(L.tracks.map((t) => [t.id, t]));
+  byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null;
   for (const id of [...selected]) if (!byId.has(id)) selected.delete(id);
   if (cursor && !byId.has(cursor)) cursor = null;
   setStatus(L);
@@ -197,7 +198,7 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; renderRows(); renderPanel(); }
+function applyTracks(ts) { for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; renderRows(); renderPanel(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -398,6 +399,45 @@ async function newPlaylist(name) {
 
 // ---------------------------------------------------------------- tag panel
 function sel() { return [...selected].map((id) => byId.get(id)).filter(Boolean); }
+
+// ---------------------------------------------------------------- playlist suggestions from your habits
+// For a track: which playlists hold your other tracks of the same genre (strongest), mood and stars.
+// "Lift" keeps out playlists that hold a bit of everything.
+let HAB = null;
+function buildHabits() {
+  const ok = new Set(realPl().map((p) => p.id));
+  const H = {n:0, size:{}, by:{genre:{}, color:{}, stars:{}}};
+  for (const t of L.tracks) {
+    H.n++;
+    const keys = {genre:t.genre, color:t.color || null, stars:t.stars || null};
+    for (const [k, v] of Object.entries(keys)) if (v) { const b = H.by[k][v] ||= {n:0, pl:{}}; b.n++; }
+    for (const p of t.pl) if (ok.has(p)) {
+      H.size[p] = (H.size[p] || 0) + 1;
+      for (const [k, v] of Object.entries(keys)) if (v) { const b = H.by[k][v]; b.pl[p] = (b.pl[p] || 0) + 1; }
+    }
+  }
+  HAB = H;
+}
+function suggestPl(t) {
+  if (!HAB) buildHabits();
+  const W = {genre:1, color:0.6, stars:0.3};
+  const label = {genre:(v) => v, color:(v) => (moodOf(+v) || {}).mood, stars:(v) => '★'.repeat(+v)};
+  const out = [];
+  for (const p of Object.keys(HAB.size)) {
+    if (t.pl.includes(p)) continue;
+    const base = HAB.size[p] / HAB.n; let score = 0, why = null, whyScore = 0;
+    for (const k of ['genre', 'color', 'stars']) {
+      const v = k === 'genre' ? t.genre : k === 'color' ? (t.color || null) : (t.stars || null);
+      const b = v && HAB.by[k][v]; if (!b || b.n < 3) continue;
+      const c = b.pl[p] || 0; if (c < 2) continue;
+      const share = c / b.n, lift = share / base; if (lift < 1.5) continue;
+      score += W[k] * share;
+      if (W[k] * share > whyScore) { whyScore = W[k] * share; why = `${c} of your ${b.n} ${label[k](v)} tracks are here`; }
+    }
+    if (score > 0) out.push({id:p, score, why});
+  }
+  return out.sort((a, b) => b.score - a.score).slice(0, 3);
+}
 function state(ts, fn) { const n = ts.filter(fn).length; return n === 0 ? '' : n === ts.length ? 'on' : 'part'; }
 function renderPanel() {
   const ts = sel(); const P = $('#panel'); syncWave();
@@ -429,6 +469,14 @@ function renderPanel() {
   quick.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
     h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${QKEYS[i]}</span>${esc(plName(id))}<span class="st">${s === 'on' ? 'Added' : s === 'part' ? 'Some' : ''}</span></button>`; });
   h += `<button class="qbtn" id="openpicker"><span class="kbd">P</span>Any playlist…</button></div>`;
+  if (one) {
+    const sug = suggestPl(one);
+    if (sug.length) {
+      h += `<div class="help" style="margin-top:10px">Suggested from your habits</div><div class="chips" style="margin-top:6px">`;
+      for (const s of sug) h += `<button class="chip sugg" data-pl="${esc(s.id)}" title="${esc(s.why)}">+ ${esc(plName(s.id))}</button>`;
+      h += `</div><div class="help" style="margin-top:4px">${esc(sug[0].why)}</div>`;
+    }
+  }
   if (one && one.pl.length) h += `<div class="help" style="margin-top:8px">In: ${one.pl.map((p) => esc(plName(p))).join(', ')}</div>`;
   h += `</div>`;
   // comment
