@@ -118,6 +118,7 @@ button.navh:hover{color:var(--text2)}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--text);color:#0E0F12;padding:8px 14px;border-radius:8px;font-weight:500;z-index:20}
 .help{color:var(--faint);font-size:12px;line-height:1.7}
 @media (max-width:1100px){.body{grid-template-columns:200px 1fr 320px}}
+.navbtn,#navshade{display:none}
 /* compact: listen while doing something else. 3 tracks on top, tagging fills the rest */
 @media (max-width:860px){
   .body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
@@ -136,12 +137,16 @@ button.navh:hover{color:var(--text2)}
   .player{gap:8px;padding:8px 10px;flex-wrap:wrap}
   .np{min-width:0;flex:1}.wavebox{order:9;flex:1 1 100%;height:48px;min-width:0}
   #back16,#fwd16,.time{display:none}
+  .navbtn{display:inline-flex;align-items:center;padding:0 11px;font-size:16px}.brand{display:none}
+  .navopen nav{display:block;position:fixed;top:0;left:0;bottom:0;width:min(300px,85vw);z-index:30;box-shadow:8px 0 32px rgba(0,0,0,.6)}
+  .navopen #navshade{display:block;position:fixed;inset:0;z-index:29;background:rgba(0,0,0,.45)}
 }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
+    <button class="btn navbtn" id="navbtn" aria-label="Show playlists" title="Playlists (G)">☰</button>
     <div class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>Library</div>
     <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3A7B0" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Search artist, title, label, comment  ( / )" aria-label="Search library"></label>
@@ -155,7 +160,7 @@ button.navh:hover{color:var(--text2)}
     </div>
   </header>
   <div class="body">
-    <nav id="nav" aria-label="Library"></nav>
+    <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
       <div class="toolbar"><h1 id="viewname">Collection</h1><span class="count" id="count"></span></div>
       <div class="cols" role="row">
@@ -425,9 +430,12 @@ $('#nav').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-kind]'); if (!b) return;
   const kind = b.dataset.kind; let value = b.dataset.value || null;
   if (kind === 'mood' || kind === 'stars') value = +value;
-  filter = {kind, value}; $('#viewname').textContent = b.textContent.replace(/📌|\d[\d,]*$/g, '').trim() || 'Collection';
-  renderNav(); refilter();
+  filter = {kind, value}; const nm = b.cloneNode(true); nm.querySelectorAll('.kbd,.n,.pin').forEach((x) => x.remove()); $('#viewname').textContent = nm.textContent.replace(/📌/g, '').trim() || 'Collection';
+  renderNav(); refilter(); closeNav();
 });
+const closeNav = () => document.body.classList.remove('navopen');
+$('#navbtn').onclick = () => document.body.classList.toggle('navopen');
+$('#navshade').onclick = closeNav;
 async function newPlaylist(name) {
   name = name ?? prompt('New playlist name'); if (!name) return null;
   const r = await api('/api/playlist/new', {name}); L.playlists = r.playlists; renderNav(); toast('Playlist "' + name + '" will be created on sync');
@@ -818,6 +826,7 @@ for (const n of ['A','B','C','D']) act('cue' + n, 'Playback', 'Jump to cue ' + n
 act('down', 'Navigate', 'Next row', ['J', '↓'], () => moveCursor(1));
 act('up', 'Navigate', 'Previous row', ['K', '↑'], () => moveCursor(-1));
 act('search', 'Navigate', 'Search', ['/'], () => $('#q').focus());
+act('sidebar', 'Navigate', 'Show / hide playlists (small window)', ['G'], () => document.body.classList.toggle('navopen'));
 act('undo', 'Navigate', 'Undo', ['Cmd+Z', 'Ctrl+Z'], undo);
 act('sync', 'Navigate', 'Open Sync', [], openSync);
 for (let n = 1; n <= 8; n++) act('mood' + n, 'Mood & stars', 'Mood: ' + ['Romantic','Aggro','Groovy','Poppy','Organic','Fresh','Moody','Dark'][n - 1], [String(n)], () => setMood(n));
@@ -849,6 +858,7 @@ const keyLabel = (id) => pretty(keysFor(id)[0] || '');
 
 document.addEventListener('keydown', (e) => {
   if ($('.modal')) return;
+  if (e.key === 'Escape' && document.body.classList.contains('navopen')) { e.preventDefault(); return closeNav(); }
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
   if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
   const c = comboOf(e); if (!c) return;

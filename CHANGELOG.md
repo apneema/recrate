@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 (Nov 23, 2026)
+- Compact view: ☰ (or G) slides the sidebar out over the list. Picking a playlist, Esc, or clicking outside closes it.
+- Fix: the list title no longer shows the shortcut letter ("QThe Vault").
+
 ## 1.7.0 (Nov 23, 2026)
 - Compact view: make the window narrow (under ~860px) and the list shrinks to 3 tracks on top, with tagging filling the rest. Made for listening while doing something else.
 - Tag panel order is now Mood, Energy, Playlists, Comment, Cues.
