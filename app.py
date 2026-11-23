@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -730,6 +731,20 @@ class Handler(BaseHTTPRequestHandler):
                     self._json({"settings": S.settings})
                 elif u.path == "/api/sync/apply":
                     self._json(S.sync(b.get("choices", {})))
+                elif u.path == "/api/revert":
+                    ids = [str(x) for x in b.get("ids", [])]
+                    for tid in ids:
+                        S.pending["tracks"].pop(tid, None)
+                    S._save("pending.json", S.pending)
+                    self._json({"tracks": [S.view(tid) for tid in ids if tid in S.tracks], "pending": S.pending_count()})
+                elif u.path.startswith("/api/reveal/"):
+                    tr = S.tracks.get(unquote(u.path[12:]))
+                    problem = file_problem(tr["path"]) if tr else "unknown track"
+                    if not problem and sys.platform != "darwin":
+                        problem = "Show in Finder only works on a Mac"
+                    if not problem:
+                        subprocess.Popen(["open", "-R", tr["path"]])
+                    self._json({"ok": not problem, "problem": problem})
                 elif u.path == "/api/discard":
                     S.discard()
                     self._json({"pending": 0})

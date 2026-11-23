@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0 (Nov 23, 2026)
+- Right-click a track (or a selection): Remove from the playlist you're viewing, Add to playlist…, Remove from playlist (with "2 of 5" counts for a selection), Show in Finder, Copy "Artist – Title", Google the genre, Revert unsynced changes.
+- ⌫ / Delete removes the selected tracks from the playlist you're viewing (like rekordbox).
+- "In:" list: hover a playlist for a × that removes the track from it.
+- In a playlist, removed tracks leave the list right away; ⌘Z brings them back. Revert can be undone too.
+
 ## 1.13.0 (Nov 23, 2026)
 - Cue buttons A B C D in the player, above the 16-bar buttons. Set: shows the time (green = in rekordbox, white = not synced yet); click plays from it, × (on hover) removes it. Empty: greyed out; click sets it at the playhead (snapped to the beat).
 - Auto-play button is labelled "Auto-play" with a clearer icon.

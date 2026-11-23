@@ -52,6 +52,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #gsearch::placeholder{color:var(--text2)}.gfilt.on #gsearch{border-color:var(--text)}.gfilt.on #gsearch::placeholder{color:var(--text)}
 #gclear{position:absolute;right:4px;top:4px;width:20px;height:20px;border:0;border-radius:4px;background:none;color:var(--muted);display:none;cursor:pointer}.gfilt.on #gclear{display:block}#gclear:hover{color:var(--text)}
 #gdrop{position:absolute;top:32px;left:0;z-index:25;width:300px;max-width:calc(100vw - 24px);max-height:min(60vh,440px);overflow:auto;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.ctxmenu{position:fixed;z-index:40;width:260px;max-height:80vh;overflow:auto;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.cmsub{max-height:220px;overflow:auto}.cmsep{height:1px;background:var(--line);margin:4px 6px}
+.inpl{white-space:nowrap}.inpl+.inpl::before{content:', '}.inx{background:none;border:0;padding:0 2px;margin-left:1px;color:var(--faint);font-size:12px;cursor:pointer;visibility:hidden}.inpl:hover .inx,.inx:focus{visibility:visible}.inx:hover{color:var(--text)}
 #cuemenu{position:fixed;z-index:40;width:230px;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .cuechip{width:18px;height:16px;flex:none;border-radius:3px;background:#3CCB5A;color:#0E0F12;font:600 10px Inter,system-ui;display:grid;place-items:center}.cuechip.off{background:#3A3F4A;color:var(--text)}.cuechip.sug{background:#2DD4D9}
 .tinfo{position:relative;padding-right:34px}
@@ -278,7 +281,7 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { WORDS = null; GW = new Map(); GN = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); if (W) drawWave(); }
+function applyTracks(ts) { WORDS = null; GW = new Map(); GN = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (filter.kind === 'pl') refilter(); else renderRows(); renderPanel(); if (W) drawWave(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -410,6 +413,7 @@ window.addEventListener('resize', renderRows);
 $('#rows').addEventListener('mousedown', (e) => {
   const r = e.target.closest('.row'); if (!r) return;
   const id = r.dataset.id, i = +r.dataset.i;
+  if (e.button === 2 && selected.has(id)) return;   // right-click on the selection keeps it
   if (e.shiftKey && anchor !== null) {
     const ai = view.indexOf(anchor); const [x, y] = ai < i ? [ai, i] : [i, ai];
     if (!(e.metaKey || e.ctrlKey)) selected.clear();
@@ -609,7 +613,7 @@ function renderPanel() {
   GUESS.forEach((id, k) => { h += cell(id, keyLabel('guess' + (k + 1)), why[id] || 'pinned'); });
   if (!rec2.length && !GUESS.length) h += `<div class="help" style="grid-column:1/-1">Add a track to a playlist (P) and your recent ones show here.</div>`;
   h += `</div>`;
-  if (one && one.pl.length) h += `<div class="help inl" style="margin-top:8px">In: ${one.pl.map((p) => `<button class="golink" data-goto="${esc(p)}" title="Open ${esc(plPath(p))}">${esc(plName(p))}</button>`).join(', ')}</div>`;
+  if (one && one.pl.length) h += `<div class="help inl" style="margin-top:8px">In: ${one.pl.map((p) => `<span class="inpl"><button class="golink" data-goto="${esc(p)}" title="Open ${esc(plPath(p))}">${esc(plName(p))}</button><button class="inx" data-unpl="${esc(p)}" aria-label="Remove from ${esc(plName(p))}" title="Remove from ${esc(plName(p))} (⌘Z undoes)">×</button></span>`).join('')}</div>`;
   h += `</div>`;
   // comment
   const custom = [];
@@ -697,11 +701,71 @@ function googleGenre() {
   const title = t.title.replace(/\s*[(\[](original|extended|radio|club)( mix| edit| version)?[)\]]/ig, '').trim();
   window.open('https://www.google.com/search?q=' + encodeURIComponent([title, t.artist, 'genre'].filter(Boolean).join(' ')), '_blank');
 }
+function removeFromPl(ts, pid) {
+  ts = ts.filter((t) => t.pl.includes(pid)); if (!ts.length) return;
+  const idx = view.indexOf(cursor), inView = filter.kind === 'pl' && filter.value === pid;
+  return edit(ts.map((t) => ({id:t.id, field:'pl:' + pid, value:false})), 'Removed ' + (ts.length === 1 ? '“' + ts[0].title + '”' : ts.length + ' tracks') + ' from ' + plName(pid) + ' · ⌘Z undoes')
+    .then(() => { if (inView && view.length) { cursor = view[Math.min(Math.max(idx, 0), view.length - 1)]; selected = new Set([cursor]); anchor = cursor; renderRows(); renderPanel(); } });
+}
+function removeFromView() {
+  if (filter.kind !== 'pl') return toast('Open a playlist to remove tracks from it');
+  removeFromPl(sel(), filter.value);
+}
+async function revertTracks(ts) {
+  ts = ts.filter((t) => t.pending.length); if (!ts.length) return toast('No unsynced changes on ' + (sel().length === 1 ? 'this track' : 'these tracks'));
+  const prev = ts.flatMap((t) => t.pending.map((f) => ({id:t.id, field:f, value:fieldVal(t, f)})));
+  const res = await api('/api/revert', {ids:ts.map((t) => t.id)});
+  history.push(prev); applyTracks(res.tracks); $('#pcount').textContent = res.pending;
+  toast('Reverted ' + prev.length + ' unsynced change' + (prev.length === 1 ? '' : 's') + ' · ⌘Z undoes');
+}
+function copyText(txt) {
+  const done = () => toast('Copied: ' + txt);
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(txt).then(done, () => fallback());
+  fallback();
+  function fallback() { const a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (_) { toast('Couldn’t copy'); } a.remove(); }
+}
+async function revealInFinder(t) {
+  try { const r = await api('/api/reveal/' + encodeURIComponent(t.id), {}); if (!r.ok) toast(r.problem, 6000); } catch (e) { toast('Couldn’t open Finder: ' + e.message); }
+}
+function trackMenu(e) {
+  const ts = sel(); if (!ts.length) return; closeTrackMenu();
+  const one = ts.length === 1 ? ts[0] : null, label = one ? '' : ' (' + ts.length + ')';
+  const counts = {}; for (const t of ts) for (const p of t.pl) counts[p] = (counts[p] || 0) + 1;
+  const inPls = Object.keys(counts).filter((p) => realPl().some((x) => x.id === p)).sort((a, b) => plName(a).localeCompare(plName(b)));
+  const item = (act, text, key, extra = '') => `<button class="gopt" data-act="${act}"${extra}><span class="gn">${text}</span><span class="gc">${key ? esc(key) : ''}</span></button>`;
+  let h = '';
+  if (filter.kind === 'pl' && counts[filter.value]) h += item('rmview', 'Remove from “' + esc(plName(filter.value)) + '”' + label, keyLabel('removefromview'));
+  h += item('addpl', 'Add to playlist…' + label, keyLabel('picker'));
+  if (inPls.length) {
+    h += `<div class="help" style="padding:6px 8px 2px">Remove from playlist</div><div class="cmsub">`;
+    for (const p of inPls) h += item('rmpl', esc(plName(p)), counts[p] < ts.length ? counts[p] + ' of ' + ts.length : '', ` data-pl="${esc(p)}" title="${esc(plPath(p))}"`);
+    h += `</div>`;
+  }
+  h += '<div class="cmsep"></div>';
+  if (one) h += item('finder', 'Show in Finder', '') + item('copy', 'Copy “Artist – Title”', '') + item('google', 'Google the genre', keyLabel('googlegenre'));
+  if (ts.some((t) => t.pending.length)) h += item('revert', 'Revert unsynced changes' + label, '');
+  const m = document.createElement('div'); m.id = 'trackmenu'; m.className = 'ctxmenu'; m.setAttribute('role', 'menu'); m.innerHTML = h; document.body.appendChild(m);
+  m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.top = Math.max(8, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+  m.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-act]'); if (!b) return; closeTrackMenu();
+    const a = b.dataset.act;
+    if (a === 'rmview') removeFromView(); else if (a === 'addpl') openPicker(); else if (a === 'rmpl') removeFromPl(ts, b.dataset.pl);
+    else if (a === 'finder') revealInFinder(one); else if (a === 'copy') copyText((one.artist ? one.artist + ' – ' : '') + one.title);
+    else if (a === 'google') googleGenre(); else if (a === 'revert') revertTracks(ts);
+  });
+}
+const closeTrackMenu = () => { const m = $('#trackmenu'); if (m) m.remove(); };
+$('#rows').addEventListener('contextmenu', (e) => { if (!e.target.closest('.row')) return; e.preventDefault(); trackMenu(e); });
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('#trackmenu')) closeTrackMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#trackmenu')) { e.stopPropagation(); closeTrackMenu(); } }, true);
+$('#scroll').addEventListener('scroll', closeTrackMenu);
 function goPlaylist(id) {
   filter = {kind:'pl', value:id}; $('#viewname').textContent = plName(id); renderNav(); refilter();
   const i = view.indexOf(cursor); if (i >= 0) $('#scroll').scrollTop = Math.max(0, i * ROW_H - $('#scroll').clientHeight / 3);
 }
 $('#panel').addEventListener('click', (e) => {
+  const ux = e.target.closest('[data-unpl]'); if (ux) return removeFromPl(sel(), ux.dataset.unpl);
   const gl = e.target.closest('[data-goto]'); if (gl) return goPlaylist(gl.dataset.goto);
   if (e.target.closest('#googlegenre')) return googleGenre();
   const b = e.target.closest('button'); if (!b) return;
@@ -1119,6 +1183,7 @@ act('stars0', 'Mood & stars', 'Clear stars', ['Shift+0'], () => setStars(0));
 ['A','S','D'].forEach((k, i) => act('recent' + (i + 1), 'Playlists', 'Recent playlist ' + (i + 1), [k], () => {
   const id = recentPl()[i]; if (id) togglePl(id); else toast('No recent playlist ' + (i + 1)); }));
 ['F','V'].forEach((k, i) => act('guess' + (i + 1), 'Playlists', 'Best-guess playlist ' + (i + 1), [k], () => { const id = GUESS[i]; if (id) togglePl(id); else toast('No guess ' + (i + 1) + ' for this track'); }));
+act('removefromview', 'Playlists', 'Remove selected from the playlist you’re viewing', ['⌫', 'Delete'], removeFromView);
 act('picker', 'Playlists', 'Any playlist (search / create)', ['P'], openPicker);
 act('googlegenre', 'Tagging', 'Google the genre', [], googleGenre);
 act('note', 'Tagging', 'Comment note', ['C'], () => { const n = $('#note'); if (n) n.focus(); });
