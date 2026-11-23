@@ -47,8 +47,15 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .toolbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
 .toolbar h1{margin:0;font-size:17px;font-weight:600}
 .toolbar .count{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
-#genresel{height:28px;max-width:220px;min-width:0;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 6px;font-size:13px}
-#genresel.on{border-color:var(--text)}
+.gfilt{position:relative;min-width:0}
+#gsearch{height:28px;width:230px;max-width:100%;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 26px 0 8px;font-size:13px;text-overflow:ellipsis}
+#gsearch::placeholder{color:var(--text2)}.gfilt.on #gsearch{border-color:var(--text)}.gfilt.on #gsearch::placeholder{color:var(--text)}
+#gclear{position:absolute;right:4px;top:4px;width:20px;height:20px;border:0;border-radius:4px;background:none;color:var(--muted);display:none;cursor:pointer}.gfilt.on #gclear{display:block}#gclear:hover{color:var(--text)}
+#gdrop{position:absolute;top:32px;left:0;z-index:25;width:300px;max-width:calc(100vw - 24px);max-height:min(60vh,440px);overflow:auto;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.gopt{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--text);font-size:13px;text-align:left;cursor:pointer}
+.gopt.hl{background:var(--field)}.gopt .bx{width:14px;height:14px;flex:none;border:1px solid #6B7080;border-radius:3px;display:grid;place-items:center;font-size:10px}
+.gopt.sel .bx{background:var(--text);border-color:var(--text);color:var(--panel2)}.gopt .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gopt .gc{color:var(--faint);font-size:12px}
+.gopt.none .gn{font-style:italic;color:var(--muted)}
 .meta{cursor:text;border-radius:4px;margin-left:-4px;padding:0 4px}.meta:hover{background:var(--field)}
 .meta.none{color:var(--faint);font-style:italic}
 .metain{width:100%;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--text);border-radius:4px;padding:0 4px;margin-left:-5px}
@@ -130,7 +137,7 @@ button.navh:hover{color:var(--text2)}
   .body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   nav{display:none}
   main{height:calc(32px + 3 * 44px + 41px);border-bottom:1px solid var(--line)}
-  .toolbar{padding:0 12px;height:41px;box-sizing:border-box}.toolbar h1{font-size:15px;white-space:nowrap}#genresel{max-width:150px}
+  .toolbar{padding:0 12px;height:41px;box-sizing:border-box}.toolbar h1{font-size:15px;white-space:nowrap}#gsearch{width:150px}
   .cols,.row{grid-template-columns:6px minmax(0,1fr) 40px 32px 76px;gap:0 10px;padding:0 12px}
   .btn{white-space:nowrap}
   .cols>:nth-child(3),.row>:nth-child(3),.cols>:nth-child(n+7),.row>:nth-child(n+7){display:none}
@@ -168,7 +175,7 @@ button.navh:hover{color:var(--text2)}
   <div class="body">
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
-      <div class="toolbar"><h1 id="viewname">Collection</h1><select id="genresel" aria-label="Filter by genre"><option value="">All genres</option></select><span class="count" id="count"></span></div>
+      <div class="toolbar"><h1 id="viewname">Collection</h1><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
       <div class="cols" role="row">
         <span></span>
         <button data-sort="title">Track</button><button data-sort="genre">Genre</button><button data-sort="bpm">BPM</button><button data-sort="key">Key</button><button data-sort="stars">Stars</button><span>Playlists</span><button data-sort="comment">Comment</button>
@@ -293,17 +300,44 @@ function fmtTime(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s /
 let toastT; function toast(msg, ms) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent = msg; el.style.maxWidth = '640px'; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), ms || 1400); }
 
 // ---------------------------------------------------------------- filtering + table
-let genreF = null;   // null = all genres, '' = no genre
+const genreF = new Set();   // empty = all genres; '' = tracks with no genre
 const allGenres = () => { const c = new Map(); for (const t of L.tracks) c.set(t.genre || '', (c.get(t.genre || '') || 0) + 1); return c; };
+let gOpts = [], gHl = 0;
 function fillGenres() {
-  const g = allGenres(), el = $('#genresel');
-  const names = [...g.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}));
-  if (genreF !== null && !g.has(genreF)) genreF = null;
-  el.innerHTML = '<option value="__all">All genres</option>' + (g.get('') ? `<option value="__none">No genre (${g.get('')})</option>` : '')
-    + names.map((n) => `<option value="${esc(n)}">${esc(n)} (${g.get(n)})</option>`).join('');
-  el.value = genreF === null ? '__all' : genreF === '' ? '__none' : genreF; el.classList.toggle('on', genreF !== null);
+  const g = allGenres();
+  for (const x of [...genreF]) if (!g.has(x)) genreF.delete(x);
+  const names = [...genreF].map((x) => x || 'No genre');
+  $('#gsearch').placeholder = !names.length ? 'All genres' : names.length === 1 ? names[0] : names[0] + ' +' + (names.length - 1);
+  $('.gfilt').classList.toggle('on', genreF.size > 0);
+  if (!$('#gdrop').hidden) drawGenres();
 }
-$('#genresel').addEventListener('change', (e) => { const v = e.target.value; genreF = v === '__all' ? null : v === '__none' ? '' : v; e.target.blur(); fillGenres(); refilter(); });
+function drawGenres() {
+  const g = allGenres(), q = $('#gsearch').value.trim().toLowerCase();
+  let names = [...g.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}));
+  if (g.has('')) names.push('');
+  if (q) names = names.filter((n) => (n || 'no genre').toLowerCase().includes(q));
+  else names = [...names.filter((n) => genreF.has(n)), ...names.filter((n) => !genreF.has(n))];   // picked ones first
+  gOpts = names; gHl = Math.max(0, Math.min(gHl, names.length - 1));
+  $('#gdrop').innerHTML = names.map((n, i) => `<button class="gopt${genreF.has(n) ? ' sel' : ''}${i === gHl ? ' hl' : ''}${n ? '' : ' none'}" data-gi="${i}" role="option" aria-selected="${genreF.has(n)}" tabindex="-1"><span class="bx">${genreF.has(n) ? '✓' : ''}</span><span class="gn">${esc(n || 'No genre')}</span><span class="gc">${g.get(n)}</span></button>`).join('')
+    || '<div class="help" style="padding:8px">No genre matches</div>';
+  const h = $('#gdrop .hl'); if (h) h.scrollIntoView({block:'nearest'});
+}
+function toggleGenre(n) { genreF.has(n) ? genreF.delete(n) : genreF.add(n); fillGenres(); refilter(); drawGenres(); }
+const openGenres = () => { $('#gdrop').hidden = false; $('#gsearch').setAttribute('aria-expanded', 'true'); gHl = 0; drawGenres(); };
+const closeGenres = () => { $('#gdrop').hidden = true; $('#gsearch').setAttribute('aria-expanded', 'false'); $('#gsearch').value = ''; };
+$('#gsearch').addEventListener('focus', openGenres);
+$('#gsearch').addEventListener('input', () => { gHl = 0; drawGenres(); });
+$('#gsearch').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); gHl = Math.min(gOpts.length - 1, gHl + 1); drawGenres(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); gHl = Math.max(0, gHl - 1); drawGenres(); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (gOpts.length) toggleGenre(gOpts[gHl]); }
+  else if (e.key === 'Escape' || e.key === 'Tab') { closeGenres(); $('#gsearch').blur(); }
+});
+$('#gdrop').addEventListener('mousedown', (e) => e.preventDefault());   // keep focus in the search box
+$('#gdrop').addEventListener('click', (e) => { const b = e.target.closest('[data-gi]'); if (b) { gHl = +b.dataset.gi; toggleGenre(gOpts[gHl]); } });
+$('#gclear').addEventListener('mousedown', (e) => e.preventDefault());
+$('#gclear').addEventListener('click', () => { genreF.clear(); fillGenres(); refilter(); });
+document.addEventListener('mousedown', (e) => { if (!$('#gdrop').hidden && !e.target.closest('.gfilt')) { closeGenres(); $('#gsearch').blur(); } });
 function refilter() {
   fillGenres();
   const q = $('#q').value.trim().toLowerCase();
@@ -313,7 +347,7 @@ function refilter() {
   else if (filter.kind === 'stars') ts = ts.filter((t) => t.stars === filter.value);
   else if (filter.kind === 'pl') ts = ts.filter((t) => t.pl.includes(filter.value));
   else if (filter.kind === 'pending') ts = ts.filter((t) => t.pending.length);
-  if (genreF !== null) ts = ts.filter((t) => (t.genre || '') === genreF);
+  if (genreF.size) ts = ts.filter((t) => genreF.has(t.genre || ''));
   if (q) ts = ts.filter((t) => (t.title + ' ' + t.artist + ' ' + t.label + ' ' + t.comment + ' ' + t.genre).toLowerCase().includes(q));
   if (sortBy.key) {
     const k = sortBy.key, d = sortBy.dir;

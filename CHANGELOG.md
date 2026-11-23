@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.0 (Nov 23, 2026)
+- Genre filter is now a search box with multi-select: click it for the list, type to narrow it, click or Enter to tick as many genres as you want (picked ones float to the top). × clears. Works on top of any view.
+
 ## 1.9.1 (Nov 23, 2026)
 - Playlists back above Comment.
 - Playlist buttons are a strict 2-column grid: same size cells, long names cut off (full name on hover), "Any playlist" is a regular cell.
