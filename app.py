@@ -506,6 +506,24 @@ class State:
         self._save("pending.json", self.pending)
 
 
+def file_problem(path):
+    """Why a track's file can't be read, in plain words (None if it can)."""
+    try:
+        with open(path, "rb") as fh:
+            fh.read(1)
+        return None
+    except PermissionError:
+        return ("macOS is blocking DJ Library from the drive. Open System Settings → Privacy & Security → "
+                "Files and Folders → DJ Library and turn on Removable Volumes (or add DJ Library under Full Disk Access).")
+    except FileNotFoundError:
+        parts = Path(path).parts
+        if len(parts) > 2 and parts[1] == "Volumes" and not Path("/", "Volumes", parts[2]).exists():
+            return f"The drive {parts[2]} isn't connected."
+        return f"File not found: {path}"
+    except OSError as e:
+        return f"Can't read the file: {e.strerror or e}"
+
+
 # ================================================================ web server
 class Handler(BaseHTTPRequestHandler):
     state: State = None
@@ -560,6 +578,9 @@ class Handler(BaseHTTPRequestHandler):
                     if not w.get("error") and not w["has_hot"]:
                         w["suggest"] = suggest_cues(w)
                     self._json(w)
+            elif u.path.startswith("/api/filecheck/"):
+                t = S.tracks.get(unquote(u.path[15:]))
+                self._json({"problem": file_problem(t["path"]) if t else "unknown track", "path": t["path"] if t else ""})
             elif u.path.startswith("/audio/"):
                 self._audio(unquote(u.path[7:]))
             else:
@@ -602,8 +623,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def _audio(self, tid):
         t = self.state.tracks.get(tid)
-        if not t or not os.path.exists(t["path"]):
-            return self._json({"error": "file not found (is the T7 plugged in?)"}, 404)
+        if not t:
+            return self._json({"error": "unknown track"}, 404)
+        problem = file_problem(t["path"])
+        if problem:
+            return self._json({"error": problem}, 403 if "blocked" in problem else 404)
         size = os.path.getsize(t["path"])
         start, end = 0, size - 1
         m = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))

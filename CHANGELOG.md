@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 (Nov 23, 2026)
+- When a track won't play, the app now says why: macOS blocking access to the drive (with where to allow it), drive not connected, or file missing.
+- Launcher log now includes the app's own output.
+
 ## 1.4.0 (Nov 23, 2026)
 - Playlist suggestions in the tag panel: up to 3 playlists where you usually put tracks of the same genre (strongest signal), mood and stars, with the reason shown. Playlists that hold a bit of everything are left out.
 

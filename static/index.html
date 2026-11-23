@@ -242,7 +242,7 @@ function buildComment(tokens, note) {
 }
 const hasTok = (t, v) => parseComment(t.comment).tokens.some((x) => x.toLowerCase() === v.toLowerCase());
 function fmtTime(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
-let toastT; function toast(msg) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 1400); }
+let toastT; function toast(msg, ms) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent = msg; el.style.maxWidth = '640px'; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), ms || 1400); }
 
 // ---------------------------------------------------------------- filtering + table
 function refilter() {
@@ -590,7 +590,11 @@ function playTrack(id, at) {
   const t = byId.get(id); if (!t) return;
   playingId = id; audio.src = '/audio/' + encodeURIComponent(id);
   audio.onloadedmetadata = () => { if (at) audio.currentTime = Math.min(at, audio.duration - 1); };
-  audio.play().catch(() => toast('Can’t play this file (is the T7 plugged in?)'));
+  audio.play().catch(async (e) => {
+    if (e && e.name === 'NotAllowedError') return toast('Press Space or click play to start');
+    try { const r = await api('/api/filecheck/' + encodeURIComponent(id)); toast(r.problem || 'This file format can’t play in the app', 9000); }
+    catch (_) { toast('Can’t play this file', 4000); }
+  });
   $('#npt').textContent = t.title; $('#npa').textContent = t.artist;
   showWave(id);
 }
