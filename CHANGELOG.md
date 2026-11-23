@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1 (Nov 23, 2026)
+- Playlists back above Comment.
+- Playlist buttons are a strict 2-column grid: same size cells, long names cut off (full name on hover), "Any playlist" is a regular cell.
+
 ## 1.9.0 (Nov 23, 2026)
 - Its own Mac window: shows as "DJ Library" in the Dock and Cmd+Tab (it was a Chrome window). Built once on your Mac with Apple's Swift compiler the first time you open it, about 30 seconds. Remembers its size and position. Closing the window or Cmd+Q quits. Falls back to Chrome if it can't be built (or if `data/use-chrome` exists).
 - Tag panel: Comment now comes before Playlists. Playlists are a 2-column grid. Energy is just the stars (the label shows on hover).

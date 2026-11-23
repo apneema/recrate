@@ -76,8 +76,8 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .choice{height:34px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .choice.on{border-color:var(--text);background:#2A2E37}.choice.part{border-color:#6B7080}
 .choice .s{color:var(--star);letter-spacing:2px;font-size:15px}.choice .d{font-size:12px;color:var(--text2)}
-.qlist{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.qlist>.help,.qlist>#openpicker{grid-column:1/-1}
-.qbtn .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qbtn .st{flex:none}
+.qlist{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.qlist .qbtn{min-width:0}.qbtn .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qbtn .st{flex:none}
 .qbtn{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);text-align:left}
 .qbtn.on{border-color:var(--ok);background:#1F2A22}.qbtn.part{border-color:#4E7A57}
 .qbtn .st{margin-left:auto;font-size:12px;color:var(--ok)}
@@ -538,19 +538,16 @@ function renderPanel() {
   for (const n of [1, 3, 5]) { const s = state(ts, (t) => t.stars === n);
     h += `<button class="choice ${s}" data-stars="${n}" aria-pressed="${s === 'on'}" title="${STAR_DESC[n]}" aria-label="${n} stars: ${STAR_DESC[n]}"><span class="s">${'★'.repeat(n)}</span></button>`; }
   h += `</div></div>`;
-  const plStart = h.length;
   const quick = L.settings.quick.filter((id) => L.playlists.some((p) => p.id === id));
   h += `<div><div class="lab"><b>Playlists</b><span>Q W E R T · A S D recent · P any</span></div><div class="qlist">`;
   const recent = recentPl();
   if (recent.length) {
-    h += `<div class="help" style="margin-top:-2px">Recently added to</div>`;
     recent.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
       h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('recent' + (i + 1)))}</span><span class="nm" title="${esc(plPath(id))}">${esc(plName(id))}</span><span class="st">${s === 'on' ? '✓' : s === 'part' ? '–' : ''}</span></button>`; });
-    if (quick.length) h += `<div class="help" style="margin-top:4px">Pinned</div>`;
   }
   quick.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
     h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('quick' + (i + 1)))}</span><span class="nm" title="${esc(plPath(id))}">${esc(plName(id))}</span><span class="st">${s === 'on' ? '✓' : s === 'part' ? '–' : ''}</span></button>`; });
-  h += `<button class="qbtn" id="openpicker"><span class="kbd">${esc(keyLabel('picker'))}</span>Any playlist…</button></div>`;
+  h += `<button class="qbtn" id="openpicker"><span class="kbd">${esc(keyLabel('picker'))}</span><span class="nm">Any playlist…</span></button></div>`;
   if (one) {
     const sug = suggestPl(one);
     if (sug.length) {
@@ -561,7 +558,6 @@ function renderPanel() {
   }
   if (one && one.pl.length) h += `<div class="help" style="margin-top:8px">In: ${one.pl.map((p) => esc(plName(p))).join(', ')}</div>`;
   h += `</div>`;
-  const plBlock = h.slice(plStart); h = h.slice(0, plStart);
   // comment
   const custom = [];
   for (const t of ts) for (const tok of parseComment(t.comment).tokens) if (!L.vibes.some((v) => v.toLowerCase() === tok.toLowerCase()) && !custom.some((c) => c.toLowerCase() === tok.toLowerCase())) custom.push(tok);
@@ -574,7 +570,7 @@ function renderPanel() {
     h += `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>`;
     h += `<div class="preview"><small>Comment (written to rekordbox + file on sync)</small>${esc(one.comment) || '—'}</div>`;
   }
-  h += `</div>` + plBlock;
+  h += `</div>`;
   if (one) h += `<div><div class="lab"><b>Cues</b><span>click a cue to play from it</span></div><div id="cuebox" style="margin-top:8px"></div></div>`;
   P.innerHTML = h;
   renderCues();
