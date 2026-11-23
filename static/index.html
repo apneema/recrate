@@ -59,6 +59,11 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .gglbtn:hover{color:var(--text);border-color:var(--muted)}
 .vfield{position:relative;display:flex;flex-direction:column;gap:6px}
 #vsug{position:absolute;top:100%;left:0;right:0;margin-top:4px;z-index:20;max-height:300px;overflow:auto;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.crow{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
+.crl{flex:none;width:48px;padding-top:6px;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow .chips{margin:0;flex:1;min-width:0}
+.lab .lnk{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--text2);font-size:12px;cursor:pointer;padding:0}.lab .lnk:hover{color:var(--text)}
+.golink{background:none;border:0;padding:0;color:var(--text2);font:inherit;text-decoration:underline;text-decoration-color:#3A3F4A;text-underline-offset:2px;cursor:pointer}.golink:hover{color:var(--text);text-decoration-color:var(--text)}
 .gopt{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--text);font-size:13px;text-align:left;cursor:pointer}
 .gopt.hl{background:var(--field)}.gopt .bx{width:14px;height:14px;flex:none;border:1px solid #6B7080;border-radius:3px;display:grid;place-items:center;font-size:10px}
 .gopt.sel .bx{background:var(--text);border-color:var(--text);color:var(--panel2)}.gopt .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gopt .gc{color:var(--faint);font-size:12px}
@@ -231,7 +236,7 @@ async function api(path, body) {
   return j;
 }
 async function load(reload) {
-  WORDS = null;
+  WORDS = null; GW = new Map();
   L = await api('/api/library' + (reload ? '?reload=1' : ''));
   byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null;
   for (const id of [...selected]) if (!byId.has(id)) selected.delete(id);
@@ -261,7 +266,7 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { WORDS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); if (W) drawWave(); }
+function applyTracks(ts) { WORDS = null; GW = new Map(); for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); if (W) drawWave(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -581,31 +586,48 @@ function renderPanel() {
   for (const n of [1, 3, 5]) { const s = state(ts, (t) => t.stars === n);
     h += `<button class="choice ${s}" data-stars="${n}" aria-pressed="${s === 'on'}" title="${STAR_DESC[n]}" aria-label="${n} stars: ${STAR_DESC[n]}"><span class="s">${'★'.repeat(n)}</span></button>`; }
   h += `</div></div>`;
-  const quick = L.settings.quick.filter((id) => L.playlists.some((p) => p.id === id));
-  h += `<div><div class="lab"><b>Playlists</b><span>Q W E R T · A S D recent · P any</span></div><div class="qlist">`;
-  const recent = recentPl();
-  if (recent.length) {
-    recent.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
-      h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('recent' + (i + 1)))}</span><span class="nm" title="${esc(plPath(id))}">${esc(plName(id))}</span><span class="st">${s === 'on' ? '✓' : s === 'part' ? '–' : ''}</span></button>`; });
-  }
-  quick.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
-    h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('quick' + (i + 1)))}</span><span class="nm" title="${esc(plPath(id))}">${esc(plName(id))}</span><span class="st">${s === 'on' ? '✓' : s === 'part' ? '–' : ''}</span></button>`; });
-  h += `<button class="qbtn" id="openpicker"><span class="kbd">${esc(keyLabel('picker'))}</span><span class="nm">Any playlist…</span></button></div>`;
-  if (one && one.pl.length) h += `<div class="help" style="margin-top:8px">In: ${one.pl.map((p) => esc(plName(p))).join(', ')}</div>`;
+  // 2 x 2: last 2 playlists you added to, then 2 best guesses from genre / mood / stars
+  const rec2 = recentPl().slice(0, 2);
+  const g = suggestPl(one || ts[0]), why = Object.fromEntries(g.map((x) => [x.id, x.why]));
+  GUESS = [...g.map((x) => x.id), ...(L.settings.quick || [])].filter((id, k, a) => a.indexOf(id) === k && !rec2.includes(id) && realPl().some((p) => p.id === id)).slice(0, 2);
+  h += `<div><div class="lab"><b>Playlists</b><button class="lnk" id="openpicker"><span class="kbd">${esc(keyLabel('picker'))}</span>Any playlist…</button></div><div class="qlist">`;
+  const cell = (id, key, hint) => { const st = state(ts, (t) => t.pl.includes(id));
+    return `<button class="qbtn ${st}" data-pl="${esc(id)}" aria-pressed="${st === 'on'}" title="${esc(plPath(id) + (hint ? ' · ' + hint : ''))}"><span class="kbd">${esc(key)}</span><span class="nm">${esc(plName(id))}</span><span class="st">${st === 'on' ? '✓' : st === 'part' ? '–' : ''}</span></button>`; };
+  rec2.forEach((id, k) => { h += cell(id, keyLabel('recent' + (k + 1)), 'recently used'); });
+  GUESS.forEach((id, k) => { h += cell(id, keyLabel('guess' + (k + 1)), why[id] || 'pinned'); });
+  if (!rec2.length && !GUESS.length) h += `<div class="help" style="grid-column:1/-1">Add a track to a playlist (P) and your recent ones show here.</div>`;
+  h += `</div>`;
+  if (one && one.pl.length) h += `<div class="help inl" style="margin-top:8px">In: ${one.pl.map((p) => `<button class="golink" data-goto="${esc(p)}" title="Open ${esc(plPath(p))}">${esc(plName(p))}</button>`).join(', ')}</div>`;
   h += `</div>`;
   // comment
   const custom = [];
-  for (const t of ts) for (const tok of parseComment(t.comment).tokens) if (!L.vibes.some((v) => v.toLowerCase() === tok.toLowerCase()) && !custom.some((c) => c.toLowerCase() === tok.toLowerCase())) custom.push(tok);
-  h += `<div><div class="lab"><b>Comment</b><span>C for note</span></div><div class="chips">`;
-  for (const v of L.vibes) { const s = state(ts, (t) => hasTok(t, v)); h += `<button class="chip ${s}" data-vibe="${esc(v)}" aria-pressed="${s === 'on'}">${esc(v)}</button>`; }
-  for (const v of custom.slice(0, 20)) { const s = state(ts, (t) => hasTok(t, v)); h += `<button class="chip custom ${s}" data-vibe="${esc(v)}" title="From your existing comment" aria-pressed="${s === 'on'}">${esc(v)}</button>`; }
-  h += `</div><div class="field vfield"><label for="addvibe">Add a word</label><input id="addvibe" placeholder="Search your words…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="vsug"><div id="vsug" role="listbox" hidden></div></div>`;
+  for (const t of ts) for (const tok of parseComment(t.comment).tokens) if (!custom.some((c) => c.toLowerCase() === tok.toLowerCase())) custom.push(tok);
+  h += `<div><div class="lab"><b>Comment</b><span>C for note</span></div>`;
+  const chip = (v) => { const st = state(ts, (t) => hasTok(t, v)); return `<button class="chip ${st}" data-vibe="${esc(v)}" aria-pressed="${st === 'on'}">${esc(v)}</button>`; };
+  const take = (list, n) => list.slice(0, n);   // rows are filled to the panel width after render, without repeats
+  const gname = topGenre(ts), gw = genreWords(gname);
+  const rows = [['Top', take(allWords().filter((w) => w.n > 0).map((w) => w.word), 14), 'Your most used words'],
+                ['Genre', take(gw.words || [], 14), gw.closest ? 'Closest genre with enough tagged tracks: ' + gw.label : (gname ? 'Most used on your ' + gname + ' tracks' : '')],
+                ['Recent', take(L.settings.recentWords || [], 14), 'Words you added most recently']];
+  const own = custom.slice(0, 20); if (own.length) rows.push(['Track', own, 'Already in this track’s comment']);
+  for (const [lab, words, tip] of rows) if (words.length) h += `<div class="crow${lab === 'Track' ? ' all' : ''}"><span class="crl" title="${esc(tip || '')}">${esc(lab)}</span><div class="chips">${words.map(chip).join('')}</div></div>`;
+  h += `<div class="field vfield"><label for="addvibe">Add a word</label><input id="addvibe" placeholder="Search your words…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="vsug"><div id="vsug" role="listbox" hidden></div></div>`;
   if (one) {
     const pc = parseComment(one.comment);
     h += `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>`;
   }
   h += `</div>`;
   P.innerHTML = h;
+  // one line per row: drop the words that don't fit (the Track row always shows everything)
+  const seenW = new Set();
+  P.querySelectorAll('.crow').forEach((r) => {
+    const c = r.querySelector('.chips'), all = r.classList.contains('all');
+    for (const x of [...c.children]) if (seenW.has(x.dataset.vibe.toLowerCase())) x.remove();
+    const top = c.firstElementChild ? c.firstElementChild.offsetTop : 0;
+    let full = false;
+    for (const x of [...c.children]) { if (!all && (full || x.offsetTop > top + 2)) { full = true; x.remove(); } else seenW.add(x.dataset.vibe.toLowerCase()); }
+    if (!c.children.length) r.remove();
+  });
   renderCues();
 }
 $('#panel').addEventListener('mouseover', (e) => {
@@ -661,7 +683,12 @@ function googleGenre() {
   const title = t.title.replace(/\s*[(\[](original|extended|radio|club)( mix| edit| version)?[)\]]/ig, '').trim();
   window.open('https://www.google.com/search?q=' + encodeURIComponent([title, t.artist, 'genre'].filter(Boolean).join(' ')), '_blank');
 }
+function goPlaylist(id) {
+  filter = {kind:'pl', value:id}; $('#viewname').textContent = plName(id); renderNav(); refilter();
+  const i = view.indexOf(cursor); if (i >= 0) $('#scroll').scrollTop = Math.max(0, i * ROW_H - $('#scroll').clientHeight / 3);
+}
 $('#panel').addEventListener('click', (e) => {
+  const gl = e.target.closest('[data-goto]'); if (gl) return goPlaylist(gl.dataset.goto);
   if (e.target.closest('#googlegenre')) return googleGenre();
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.mood) setMood(+b.dataset.mood);
@@ -721,6 +748,30 @@ function allWords() {
   for (const v of L.vibes) if (!m.has(v.toLowerCase())) m.set(v.toLowerCase(), {n:0, sp:new Map([[v, 1]])});
   return WORDS = [...m.values()].map((e) => ({word:[...e.sp].sort((a, b) => b[1] - a[1])[0][0], n:e.n})).sort((a, b) => b.n - a.n || a.word.localeCompare(b.word));
 }
+let GW = new Map(), GUESS = [];
+const topGenre = (ts) => { const c = {}; for (const t of ts) if (t.genre) c[t.genre] = (c[t.genre] || 0) + 1; return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || ''; };
+const gtoks = (g) => new Set(g.toLowerCase().split(/[^a-z0-9&]+/).filter((x) => x.length > 1 && !['and', 'the', 'music'].includes(x)));
+function wordsFor(genre) {   // words used on tracks of exactly this genre, most used first
+  const m = new Map(); let n = 0;
+  for (const t of L.tracks) if ((t.genre || '') === genre) { const tk = parseComment(t.comment).tokens; if (tk.length) n++; for (const w of tk) { const k = w.toLowerCase(); const e = m.get(k) || {word:w, n:0}; e.n++; m.set(k, e); } }
+  return {n, words:[...m.values()].sort((a, b) => b.n - a.n).map((e) => e.word)};
+}
+function genreWords(genre) {
+  if (!genre) return {words:[]};
+  if (GW.has(genre)) return GW.get(genre);
+  let r = {...wordsFor(genre), label:genre};
+  if (r.n < 8) {   // obscure genre: borrow from the closest one by name (e.g. "Techno (Raw / Deep)" -> another Techno)
+    const mine = gtoks(genre), seen = new Set(L.tracks.map((t) => t.genre).filter(Boolean)); let best = null, bs = 0;
+    for (const o of seen) { if (o === genre) continue; const ot = gtoks(o); const inter = [...mine].filter((x) => ot.has(x)).length; if (!inter) continue;
+      const sc = inter / new Set([...mine, ...ot]).size; if (sc > bs) { const w = wordsFor(o); if (w.n >= 8) { bs = sc; best = {...w, label:o, closest:true}; } } }
+    if (best) r = best;
+  }
+  GW.set(genre, r); return r;
+}
+function noteRecentWord(v) {
+  const r = [v, ...(L.settings.recentWords || []).filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 12);
+  L.settings.recentWords = r; saveSettings({recentWords:r});
+}
 let vOpts = [], vHl = 0;
 function drawWords() {
   const box = $('#vsug'), inp = $('#addvibe'); if (!box || !inp) return;
@@ -741,6 +792,7 @@ async function addWord(v) { await toggleVibe(v, true); const i = $('#addvibe'); 
 function toggleVibe(v, forceAdd) {
   const ts = sel(); if (!ts.length) return;
   const add = forceAdd || !ts.every((t) => hasTok(t, v));
+  if (add) noteRecentWord(v);
   return edit(ts.map((t) => {
     const pc = parseComment(t.comment);
     let toks = pc.tokens.filter((x) => x.toLowerCase() !== v.toLowerCase());
@@ -1031,6 +1083,7 @@ act('stars0', 'Mood & stars', 'Clear stars', ['Shift+0'], () => setStars(0));
   const id = (L.settings.quick || []).filter((x) => L.playlists.some((p) => p.id === x))[i]; if (id) togglePl(id); else toast('Nothing pinned in slot ' + (i + 1)); }));
 ['A','S','D'].forEach((k, i) => act('recent' + (i + 1), 'Playlists', 'Recent playlist ' + (i + 1), [k], () => {
   const id = recentPl()[i]; if (id) togglePl(id); else toast('No recent playlist ' + (i + 1)); }));
+['F','V'].forEach((k, i) => act('guess' + (i + 1), 'Playlists', 'Best-guess playlist ' + (i + 1), [k], () => { const id = GUESS[i]; if (id) togglePl(id); else toast('No guess ' + (i + 1) + ' for this track'); }));
 act('picker', 'Playlists', 'Any playlist (search / create)', ['P'], openPicker);
 act('googlegenre', 'Tagging', 'Google the genre', [], googleGenre);
 act('note', 'Tagging', 'Comment note', ['C'], () => { const n = $('#note'); if (n) n.focus(); });

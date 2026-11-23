@@ -717,6 +717,8 @@ class Handler(BaseHTTPRequestHandler):
                     if "custom" in b and isinstance(b["custom"], list):
                         S.settings["custom"] = [{k: ([str(x) for x in v][:4] if k == "keys" else v if isinstance(v, (int, float)) else str(v))
                                                  for k, v in c.items()} for c in b["custom"] if isinstance(c, dict)][:100]
+                    if "recentWords" in b and isinstance(b["recentWords"], list):
+                        S.settings["recentWords"] = [str(x)[:60] for x in b["recentWords"]][:12]
                     if "collapsed" in b:
                         S.settings["collapsed"] = [str(x) for x in b["collapsed"]][:200]
                     S._save("settings.json", S.settings)

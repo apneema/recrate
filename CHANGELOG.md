@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.0 (Nov 23, 2026)
+- Comment words in rows: Top (your most used), Genre (most used on this genre; an obscure genre borrows from the closest one by name), Recent (words you added last). Each row is one line, as many words as fit, no repeats. Words already on the track that aren't shown get a Track row.
+- Playlists 2 x 2: last 2 playlists you used (A S), then 2 best guesses from genre, mood and stars (F V; hover for why). "Any playlist" (P) moved to the section header.
+- "In:" playlists are links: click to open that playlist, the track stays selected.
+
 ## 1.11.1 (Nov 23, 2026)
 - Comment → Add a word searches every word already in your comments (most used first, with counts). Enter picks the existing spelling, so "trippy" adds your "Trippy". A new word is only added from "+ New word". Focus stays in the box so you can add several.
 
