@@ -612,6 +612,21 @@ class State:
         self._save("pending.json", self.pending)
 
 
+def file_status(tracks):
+    """Which files are gone: ones on a drive that isn't plugged in are 'offline', not missing."""
+    missing, offline = [], {}
+    for tid, t in tracks.items():
+        p = t.get("path") or ""
+        if not p or os.path.exists(p):
+            continue
+        m = re.match(r"/Volumes/([^/]+)/", p)
+        if m and not os.path.isdir("/Volumes/" + m.group(1)):
+            offline[m.group(1)] = offline.get(m.group(1), 0) + 1
+        else:
+            missing.append(tid)
+    return {"missing": missing, "offline": offline}
+
+
 def file_problem(path):
     """Why a track's file can't be read, in plain words (None if it can)."""
     try:
@@ -665,7 +680,7 @@ class Handler(BaseHTTPRequestHandler):
                 with S.lock:
                     if parse_qs(u.query).get("reload"):
                         S.reload()
-                    self._json({"tracks": [S.view(t) for t in S.tracks], "playlists": S.all_playlists(),
+                    self._json({"tracks": [S.view(t) for t in S.tracks], "playlists": S.all_playlists(), "files": file_status(S.tracks),
                                 "moods": MOODS, "vibes": VIBES, "settings": S.settings,
                                 "pending": S.pending_count(), "rekordbox_running": rb_running()})
             elif u.path == "/api/status":
@@ -711,8 +726,12 @@ class Handler(BaseHTTPRequestHandler):
                     if "recent" in b:
                         S.settings["recent"] = [str(x) for x in b["recent"]][:3]
                     if "player" in b:
-                        S.settings["player"] = {"shuffle": bool(b["player"].get("shuffle")),
-                                                "auto": bool(b["player"].get("auto", True))}
+                        pl = b["player"]
+                        S.settings["player"] = {"shuffle": bool(pl.get("shuffle")), "auto": bool(pl.get("auto", True)), "tag": bool(pl.get("tag")),
+                                                "start": pl.get("start") if pl.get("start") in ("start", "A", "B") else "B",
+                                                "vol": max(0.0, min(1.0, float(pl.get("vol", 1))))}
+                    if "recentDays" in b:
+                        S.settings["recentDays"] = max(1, min(365, int(b["recentDays"] or 30)))
                     if "keys" in b and isinstance(b["keys"], dict):
                         S.settings["keys"] = {str(k): [str(x) for x in v][:4] for k, v in b["keys"].items() if isinstance(v, list)}
                     if "custom" in b and isinstance(b["custom"], list):

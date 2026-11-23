@@ -68,6 +68,13 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .lab .lnk{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--text2);font-size:12px;cursor:pointer;padding:0}.lab .lnk:hover{color:var(--text)}
 .golink{background:none;border:0;padding:0;color:var(--text2);font:inherit;text-decoration:underline;text-decoration-color:#3A3F4A;text-underline-offset:2px;cursor:pointer}.golink:hover{color:var(--text);text-decoration-color:var(--text)}
 .stog{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:none;color:var(--text2);font-size:12px;cursor:pointer}.stog[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--panel2)}
+.ffilt{position:relative}.fbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);font-size:13px;white-space:nowrap;cursor:pointer}.fbtn.on{border-color:var(--text);color:var(--text)}
+#fdrop{position:absolute;top:32px;left:0;z-index:25;width:340px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.frow{display:flex;gap:6px;align-items:center;color:var(--muted)}.frow input{width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
+.kgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}.kgrid .stog{padding:0}.stog:disabled{opacity:.4;cursor:default}
+.dupb{margin-left:6px;font-size:10px;padding:1px 5px;border-radius:4px;background:#2A2E37;color:var(--text2);vertical-align:middle}.dupb.miss{background:#3A1F1F;color:#FF8A80}
+.offl{padding:4px 10px;color:var(--warn)}
+#vol{width:80px;accent-color:var(--text)}
 .gopt{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--text);font-size:13px;text-align:left;cursor:pointer}
 .gopt.hl{background:var(--field)}.gopt .bx{width:14px;height:14px;flex:none;border:1px solid #6B7080;border-radius:3px;display:grid;place-items:center;font-size:10px}
 .gopt.sel .bx{background:var(--text);border-color:var(--text);color:var(--panel2)}.gopt .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gopt .gc{color:var(--faint);font-size:12px}
@@ -75,7 +82,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .meta{cursor:text;border-radius:4px;margin-left:-4px;padding:0 4px}.meta:hover{background:var(--field)}
 .meta.none{color:var(--faint);font-style:italic}
 .metain{width:100%;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--text);border-radius:4px;padding:0 4px;margin-left:-5px}
-.cols,.row{display:grid;grid-template-columns:6px minmax(200px,2.2fr) minmax(130px,1.3fr) 56px 46px 74px minmax(110px,1fr) minmax(150px,1.5fr);gap:0 12px;align-items:center;padding:0 16px}
+.cols,.row{display:grid;grid-template-columns:6px minmax(200px,2.2fr) minmax(130px,1.3fr) 56px 46px 74px 84px minmax(110px,1fr) minmax(150px,1.5fr);gap:0 12px;align-items:center;padding:0 16px}
 .cols{height:32px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--line)}
 .cols button{border:0;background:transparent;padding:0;text-align:left;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
 .scroll{flex:1;overflow:auto;position:relative;min-height:0}
@@ -176,7 +183,7 @@ button.navh:hover{color:var(--text2)}
   #reload{display:none}
   .player{gap:8px;padding:8px 10px;flex-wrap:wrap}
   .np{min-width:0;flex:1}.wavebox{order:9;flex:1 1 100%;height:48px;min-width:0}
-  .j16,.time{display:none}.jumps{order:8;width:auto;flex:1 1 200px}.pbtn.lbl span{display:none}
+  .j16,.time,#vol,.ffilt{display:none}.jumps{order:8;width:auto;flex:1 1 200px}.pbtn.lbl span{display:none}
   .navbtn{display:inline-flex;align-items:center;padding:0 11px;font-size:16px}.brand{display:none}
   .navopen nav{display:block;position:fixed;top:0;left:0;bottom:0;width:min(300px,85vw);z-index:30;box-shadow:8px 0 32px rgba(0,0,0,.6)}
   .navopen #navshade{display:block;position:fixed;inset:0;z-index:29;background:rgba(0,0,0,.45)}
@@ -202,10 +209,10 @@ button.navh:hover{color:var(--text2)}
   <div class="body">
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
-      <div class="toolbar"><h1 id="viewname">Collection</h1><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
+      <div class="toolbar"><h1 id="viewname">Collection</h1><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
       <div class="cols" role="row">
         <span></span>
-        <button data-sort="title">Track</button><button data-sort="genre">Genre</button><button data-sort="bpm">BPM</button><button data-sort="key">Key</button><button data-sort="stars">Stars</button><span>Playlists</span><button data-sort="comment">Comment</button>
+        <button data-sort="title">Track</button><button data-sort="genre">Genre</button><button data-sort="bpm">BPM</button><button data-sort="key">Key</button><button data-sort="stars">Stars</button><button data-sort="added">Added</button><span>Playlists</span><button data-sort="comment">Comment</button>
       </div>
       <div class="scroll" id="scroll" tabindex="-1"><div id="rows" style="position:relative"></div></div>
     </main>
@@ -221,6 +228,8 @@ button.navh:hover{color:var(--text2)}
     <div class="jumps"><div class="cuebtns" id="cuebtns" aria-label="Hot cues"></div><div class="j16"><button class="btn" id="back16">← 16 bars</button><button class="btn" id="fwd16">16 bars →</button></div></div>
     <button class="pbtn tog" id="shufbtn" aria-pressed="false" title="Shuffle the current list (X)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
     <button class="pbtn tog lbl" id="autobtn" aria-pressed="true" title="Auto-play: when a track ends, play the next one (L)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5v14l8-7zM12 5v14l8-7z"/></svg><span>Auto-play</span></button>
+    <button class="pbtn tog lbl" id="tagbtn" aria-pressed="false" title="Tag mode: once a track has a mood, stars and a comment word, go to the next track (⇧T)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Tag mode</span></button>
+    <input type="range" id="vol" min="0" max="1" step="0.05" value="1" aria-label="Volume" title="Volume (− / =)">
   </div>
 </div>
 <audio id="audio" preload="none"></audio>
@@ -237,6 +246,20 @@ let byId = new Map();
 let view = [];                 // filtered + sorted track ids
 let filter = {kind:'all', value:null};
 let sortBy = {key:null, dir:1};
+let MISSING = new Set(), DUPS = null, bpmF = {min:null, max:null}, keyF = new Set();
+function DUP() {   // same artist + title, ignoring capitals, feat., "(Original Mix)" style suffixes
+  if (DUPS) return DUPS;
+  const norm = (s) => (s || '').toLowerCase().replace(/\s*[(\[](original|extended|radio|club)?\s*(mix|edit|version)[)\]]/g, '').replace(/\s*[(\[]?\s*(feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]?/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const art = (s) => norm(s).split(' ').filter(Boolean).sort().join(' ');
+  const g = new Map();
+  for (const t of L.tracks) { if (!t.title) continue; const k = art(t.artist) + '|' + norm(t.title); (g.get(k) || g.set(k, []).get(k)).push(t); }
+  const key = new Map(), byId = new Map(); let groups = 0;
+  for (const [k, ts] of g) if (ts.length > 1) {
+    groups++;
+    for (const t of ts) { key.set(t.id, k); const twin = ts.some((o) => o !== t && o.title.toLowerCase() === t.title.toLowerCase() && Math.abs((o.length || 0) - (t.length || 0)) <= 1); byId.set(t.id, twin ? 'same file twice' : 'other version'); }
+  }
+  return DUPS = {key, byId, groups};
+}
 let selected = new Set();
 let cursor = null;             // track id the keyboard moves from
 let anchor = null;             // for shift-click ranges
@@ -251,13 +274,13 @@ async function api(path, body) {
   return j;
 }
 async function load(reload) {
-  WORDS = null; GW = new Map(); GN = null;
+  WORDS = null; GW = new Map(); GN = null; DUPS = null;
   L = await api('/api/library' + (reload ? '?reload=1' : ''));
-  byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null;
+  byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null; MISSING = new Set((L.files || {}).missing || []);
   for (const id of [...selected]) if (!byId.has(id)) selected.delete(id);
   if (cursor && !byId.has(cursor)) cursor = null;
   setStatus(L);
-  renderNav(); refilter(); renderPanel(); paintToggles();
+  renderNav(); refilter(); renderPanel(); paintToggles(); audio.volume = PLR().vol; $('#vol').value = PLR().vol;
 }
 function setStatus(s) {
   $('#pcount').textContent = s.pending;
@@ -275,13 +298,15 @@ async function edit(edits, label) {
   history.push(prev); if (history.length > 200) history.shift();
   applyTracks(res.tracks); $('#pcount').textContent = res.pending;
   if (label) toast(label);
+  maybeAdvance(edits);
 }
 async function undo() {
+  clearTimeout(advT);
   const prev = history.pop(); if (!prev) return toast('Nothing to undo');
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { WORDS = null; GW = new Map(); GN = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (filter.kind === 'pl') refilter(); else renderRows(); renderPanel(); if (W) drawWave(); }
+function applyTracks(ts) { WORDS = null; GW = new Map(); GN = null; DUPS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (filter.kind === 'pl') refilter(); else renderRows(); renderPanel(); if (W) drawWave(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -366,6 +391,34 @@ $('#gdrop').addEventListener('click', (e) => { const b = e.target.closest('[data
 $('#gclear').addEventListener('mousedown', (e) => e.preventDefault());
 $('#gclear').addEventListener('click', () => { genreF.clear(); fillGenres(); refilter(); });
 document.addEventListener('mousedown', (e) => { if (!$('#gdrop').hidden && !e.target.closest('.gfilt')) { closeGenres(); $('#gsearch').blur(); } });
+const CAM = [...Array(12)].flatMap((_, i) => [(i + 1) + 'A', (i + 1) + 'B']);
+function mixesWith(k) { const m = /^(\d+)([AB])$/.exec(k || ''); if (!m) return []; const n = +m[1], l = m[2], w = (x) => ((x - 1 + 12) % 12) + 1; return [n + l, w(n + 1) + l, w(n - 1) + l, n + (l === 'A' ? 'B' : 'A')]; }
+function paintFilterBtn() {
+  const parts = []; if (bpmF.min || bpmF.max) parts.push((bpmF.min || '…') + '–' + (bpmF.max || '…'));
+  if (keyF.size) parts.push(keyF.size === 1 ? [...keyF][0] : keyF.size + ' keys');
+  $('#fbtn').textContent = parts.length ? parts.join(' · ') : 'BPM / Key'; $('#fbtn').classList.toggle('on', parts.length > 0);
+}
+function drawFilters() {
+  const pt = byId.get(playingId), pb = pt && pt.bpm, pk = pt && camelot(pt.key);
+  let h = `<div class="navh" style="padding:0 0 6px">BPM</div><div class="frow"><input id="bmin" type="number" placeholder="min" value="${bpmF.min || ''}"> – <input id="bmax" type="number" placeholder="max" value="${bpmF.max || ''}">`;
+  h += `<button class="stog" data-bq="3" ${pb ? '' : 'disabled'} title="${pb ? 'Around ' + pb + ' BPM' : 'Play a track first'}">±3%</button><button class="stog" data-bq="6" ${pb ? '' : 'disabled'}>±6%</button></div>`;
+  h += `<div class="navh" style="padding:10px 0 6px">Key</div><div class="kgrid">${CAM.slice().sort((a, b) => (a.slice(-1) > b.slice(-1) ? 1 : a.slice(-1) < b.slice(-1) ? -1 : parseInt(a) - parseInt(b))).map((k) => `<button class="stog" data-k="${k}" aria-pressed="${keyF.has(k)}">${k}</button>`).join('')}</div>`;
+  h += `<div class="frow" style="margin-top:8px"><button class="stog" id="kmix" ${pk ? '' : 'disabled'} title="${pk ? 'Same key, ±1, and the A/B swap of ' + pk : 'Play a track with a key first'}">Mixes with playing track${pk ? ' (' + pk + ')' : ''}</button><span style="flex:1"></span><button class="stog" id="fclear">Clear</button></div>`;
+  $('#fdrop').innerHTML = h;
+}
+const applyFilters = () => { paintFilterBtn(); refilter(); drawFilters(); };
+$('#fbtn').addEventListener('click', () => { const d = $('#fdrop'); d.hidden = !d.hidden; $('#fbtn').setAttribute('aria-expanded', String(!d.hidden)); if (!d.hidden) drawFilters(); });
+$('#fdrop').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k) { keyF.has(b.dataset.k) ? keyF.delete(b.dataset.k) : keyF.add(b.dataset.k); }
+  else if (b.dataset.bq) { const pb = byId.get(playingId).bpm, q = +b.dataset.bq / 100; bpmF = {min:Math.floor(pb * (1 - q)), max:Math.ceil(pb * (1 + q))}; }
+  else if (b.id === 'kmix') keyF = new Set(mixesWith(camelot(byId.get(playingId).key)));
+  else if (b.id === 'fclear') { keyF = new Set(); bpmF = {min:null, max:null}; }
+  applyFilters();
+});
+$('#fdrop').addEventListener('change', (e) => { if (e.target.id === 'bmin' || e.target.id === 'bmax') { bpmF = {min:+$('#bmin').value || null, max:+$('#bmax').value || null}; paintFilterBtn(); refilter(); } });
+$('#fdrop').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { $('#fdrop').hidden = true; e.target.blur(); } });
+document.addEventListener('mousedown', (e) => { if (!$('#fdrop').hidden && !e.target.closest('.ffilt')) { $('#fdrop').hidden = true; $('#fbtn').setAttribute('aria-expanded', 'false'); } });
 function refilter() {
   fillGenres();
   const q = $('#q').value.trim().toLowerCase();
@@ -375,6 +428,11 @@ function refilter() {
   else if (filter.kind === 'stars') ts = ts.filter((t) => t.stars === filter.value);
   else if (filter.kind === 'pl') ts = ts.filter((t) => t.pl.includes(filter.value));
   else if (filter.kind === 'pending') ts = ts.filter((t) => t.pending.length);
+  else if (filter.kind === 'added') { const cut = Date.now() - (L.settings.recentDays || 30) * 864e5; ts = ts.filter((t) => t.added && Date.parse(t.added.slice(0, 10)) >= cut); if (!sortBy.key) ts = [...ts].sort((a, b) => (b.added > a.added ? 1 : -1)); }
+  else if (filter.kind === 'missing') ts = ts.filter((t) => MISSING.has(t.id));
+  else if (filter.kind === 'dupes') { const d = DUP(); ts = ts.filter((t) => d.key.has(t.id)); if (!sortBy.key) ts = [...ts].sort((a, b) => (d.key.get(a.id) > d.key.get(b.id) ? 1 : d.key.get(a.id) < d.key.get(b.id) ? -1 : 0)); }
+  if (bpmF.min || bpmF.max) ts = ts.filter((t) => t.bpm && (!bpmF.min || t.bpm >= bpmF.min) && (!bpmF.max || t.bpm <= bpmF.max));
+  if (keyF.size) ts = ts.filter((t) => keyF.has(camelot(t.key)));
   if (genreF.size) ts = ts.filter((t) => genreF.has(t.genre || ''));
   if (q) ts = ts.filter((t) => (t.title + ' ' + t.artist + ' ' + t.label + ' ' + t.comment + ' ' + t.genre).toLowerCase().includes(q));
   if (sortBy.key) {
@@ -397,11 +455,12 @@ function renderRows() {
     const pls = t.pl.map(plName).join(', ');
     html += `<div class="row${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
       <span class="bar" style="background:${m ? m.hex : '#2A2E37'}" title="${m ? esc(m.mood) : 'No mood'}"></span>
-      <span class="cell"><span class="t1">${esc(t.title)}</span>${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
+      <span class="cell"><span class="t1">${esc(t.title)}</span>${filter.kind === 'dupes' && DUP().byId.get(t.id) ? `<span class="dupb">${DUP().byId.get(t.id)}</span>` : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
       <span class="cell">${esc(t.genre)}</span>
       <span class="cell mono">${t.bpm ? esc(t.bpm) : '—'}</span>
       <span class="cell mono">${esc(camelot(t.key)) || '—'}</span>
       <span class="cell stars"><span class="on">${'★'.repeat(t.stars)}</span><span class="off">${'★'.repeat(5 - t.stars)}</span></span>
+      <span class="cell mono" style="color:var(--muted)">${esc((t.added || '').slice(0, 10)) || '—'}</span>
       <span class="cell plcell">${esc(pls) || '—'}</span>
       <span class="cell" title="${esc(t.comment)}" style="color:var(--muted)">${esc(t.comment)}</span></div>`;
   }
@@ -472,6 +531,10 @@ function renderNav() {
   let h = navi('Collection', 'all', null, L.tracks.length.toLocaleString());
   h += navi('Untagged', 'untagged', null, count((t) => !t.color || !t.stars).toLocaleString());
   h += navi('Not synced', 'pending', null, count((t) => t.pending.length) || '');
+  h += navi('Recently added', 'added', null, count((t) => t.added && Date.parse(t.added.slice(0, 10)) >= Date.now() - (L.settings.recentDays || 30) * 864e5) || '');
+  h += navi('Duplicates', 'dupes', null, DUP().groups || '');
+  if (MISSING.size) h += navi('Missing files', 'missing', null, MISSING.size.toLocaleString());
+  for (const [d, n] of Object.entries((L.files || {}).offline || {})) h += `<div class="help offl">⚠︎ ${esc(d)} isn’t connected · ${n.toLocaleString()} tracks offline</div>`;
   h += sec('mood', 'Mood', L.moods.map((m) => navi(m.mood, 'mood', m.n, count((t) => t.color === m.n), `<span class="sw" style="background:${m.hex}"></span>`)).join(''));
   h += sec('energy', 'Energy', [5, 3, 1].map((s) => navi('★'.repeat(s) + '  ' + STAR_DESC[s], 'stars', s, count((t) => t.stars === s))).join(''));
   const quick = L.settings.quick.filter((id) => L.playlists.some((p) => p.id === id));
@@ -591,7 +654,7 @@ function renderPanel() {
   let h = `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
   const meta = (f, v, empty) => `<span class="meta${v ? '' : ' none'}" data-meta="${f}" title="Double-click to edit">${esc(v || empty)}</span>`;
   h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}</div>`
-           : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div>`;
+           : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${(() => { const gs = new Set(ts.map((x) => x.genre || '')); return gs.size === 1 ? meta('genre', [...gs][0], 'No genre') : meta('genre', 'Genre: ' + gs.size + ' different', ''); })()}</div>`;
   if (one) h += `<button class="gglbtn" id="googlegenre" title="Google this track's genre" aria-label="Google this track's genre"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>`;
   h += '</div>';
   h += `<div><div class="lab"><b>Mood</b><span>1–8 · 0 clears</span></div><div class="moods">`;
@@ -656,9 +719,10 @@ $('#panel').addEventListener('mouseover', (e) => {
   box.classList.toggle('hov', !!m);
 });
 $('#panel').addEventListener('dblclick', (e) => {
-  const el = e.target.closest('[data-meta]'); const t = sel()[0]; if (!el || !t || sel().length !== 1) return;
+  const el = e.target.closest('[data-meta]'); const t = sel()[0]; if (!el || !t) return;
   const f = el.dataset.meta;
-  if (f === 'genre') return openGenrePicker(t);
+  if (f === 'genre') return openGenrePicker(sel());
+  if (sel().length !== 1) return;
   const inp = document.createElement('input'); inp.className = 'metain'; inp.value = t[f]; inp.setAttribute('aria-label', f === 'title' ? 'Title' : 'Artist');
   el.replaceWith(inp); inp.focus(); inp.select();
   let done = false;
@@ -667,9 +731,10 @@ $('#panel').addEventListener('dblclick', (e) => {
   inp.addEventListener('keydown', (k) => { if (k.key === 'Enter') { k.preventDefault(); finish(true); } else if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); finish(false); } });
   inp.addEventListener('blur', () => finish(true));
 });
-function openGenrePicker(t) {
+function openGenrePicker(arg) {
+  const ts = Array.isArray(arg) ? arg : [arg], t = ts[0], same = ts.every((x) => (x.genre || '') === (t.genre || '')), cur = same ? t.genre : null;
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = `<div class="dlg picker" role="dialog" aria-label="Genre" style="max-width:460px"><div class="hd"><h2>Genre</h2><div class="help">${esc(t.title)} · Enter picks · Esc closes</div></div><div class="sec"><input id="gq" placeholder="Search your genres…" aria-label="Genre"><div id="gl" style="margin-top:8px;max-height:50vh;overflow:auto"></div></div></div>`;
+  m.innerHTML = `<div class="dlg picker" role="dialog" aria-label="Genre" style="max-width:460px"><div class="hd"><h2>Genre</h2><div class="help">${ts.length > 1 ? ts.length + ' tracks' : esc(t.title)} · Enter picks · Esc closes</div></div><div class="sec"><input id="gq" placeholder="Search your genres…" aria-label="Genre"><div id="gl" style="margin-top:8px;max-height:50vh;overflow:auto"></div></div></div>`;
   document.body.appendChild(m);
   const counts = allGenres(); const names = [...counts.keys()].filter(Boolean).sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
   let hl = 0, items = [];
@@ -677,11 +742,12 @@ function openGenrePicker(t) {
     const raw = $('#gq').value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase();
     items = names.filter((n) => n.toLowerCase().includes(q)).map((n) => ({name:n}));
     if (raw && !names.some((n) => n.toLowerCase() === q)) items.push({name:raw, create:true});
-    if (t.genre && !raw) items.push({name:'', clear:true});
+    if (ts.some((x) => x.genre) && !raw) items.push({name:'', clear:true});
     hl = Math.max(0, Math.min(hl, items.length - 1));
-    $('#gl').innerHTML = items.map((g, i) => `<button class="pick${i === hl ? ' hl' : ''}" data-i="${i}">${g.create ? '+ New genre “' + esc(g.name) + '”' : g.clear ? '<span style="color:var(--muted)">Clear genre</span>' : esc(g.name) + '<span class="in">' + (g.name === t.genre ? 'Current' : counts.get(g.name)) + '</span>'}</button>`).join('') || '<div class="help">No genres yet. Type one to create it.</div>';
+    $('#gl').innerHTML = items.map((g, i) => `<button class="pick${i === hl ? ' hl' : ''}" data-i="${i}">${g.create ? '+ New genre “' + esc(g.name) + '”' : g.clear ? '<span style="color:var(--muted)">Clear genre</span>' : esc(g.name) + '<span class="in">' + (g.name === cur ? 'Current' : counts.get(g.name)) + '</span>'}</button>`).join('') || '<div class="help">No genres yet. Type one to create it.</div>';
   };
-  const pick = (i) => { const g = items[i]; if (!g) return; close(); if (g.name !== t.genre) edit([{id:t.id, field:'genre', value:g.name}], g.name ? 'Genre: ' + g.name : 'Genre cleared'); };
+  const pick = (i) => { const g = items[i]; if (!g) return; close(); const ch = ts.filter((x) => (x.genre || '') !== g.name);
+    if (ch.length) edit(ch.map((x) => ({id:x.id, field:'genre', value:g.name})), (g.name ? 'Genre: ' + g.name : 'Genre cleared') + (ts.length > 1 ? ' on ' + ch.length + ' tracks' : '')); };
   const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e) => {
     if (e.key === 'Escape') { e.preventDefault(); close(); }
@@ -742,6 +808,7 @@ function trackMenu(e) {
     h += `</div>`;
   }
   h += '<div class="cmsep"></div>';
+  h += item('genre', 'Set genre…' + label, '');
   if (one) h += item('finder', 'Show in Finder', '') + item('copy', 'Copy “Artist – Title”', '') + item('google', 'Google the genre', keyLabel('googlegenre'));
   if (ts.some((t) => t.pending.length)) h += item('revert', 'Revert unsynced changes' + label, '');
   const m = document.createElement('div'); m.id = 'trackmenu'; m.className = 'ctxmenu'; m.setAttribute('role', 'menu'); m.innerHTML = h; document.body.appendChild(m);
@@ -752,7 +819,7 @@ function trackMenu(e) {
     const a = b.dataset.act;
     if (a === 'rmview') removeFromView(); else if (a === 'addpl') openPicker(); else if (a === 'rmpl') removeFromPl(ts, b.dataset.pl);
     else if (a === 'finder') revealInFinder(one); else if (a === 'copy') copyText((one.artist ? one.artist + ' – ' : '') + one.title);
-    else if (a === 'google') googleGenre(); else if (a === 'revert') revertTracks(ts);
+    else if (a === 'google') googleGenre(); else if (a === 'genre') openGenrePicker(ts); else if (a === 'revert') revertTracks(ts);
   });
 }
 const closeTrackMenu = () => { const m = $('#trackmenu'); if (m) m.remove(); };
@@ -930,6 +997,11 @@ function playTrack(id, at, noHist) {
   const t = byId.get(id); if (!t) return;
   if (!noHist && playingId && playingId !== id) { playHist.push(playingId); if (playHist.length > 200) playHist.shift(); }
   playingId = id; audio.src = '/audio/' + encodeURIComponent(id);
+  if (at === undefined) {
+    const sp = startPoint(id);
+    if (sp !== undefined) at = sp || 0;
+    else { at = 0; api('/api/wave/' + encodeURIComponent(id)).then((w) => { WAVES.set(id, w); const s2 = startPoint(id); if (!s2 || playingId !== id || audio.currentTime > 3) return; if (audio.readyState > 0) audio.currentTime = s2; else at = s2; }).catch(() => {}); }
+  }
   audio.onloadedmetadata = () => { if (at) audio.currentTime = Math.min(at, audio.duration - 1); };
   audio.play().catch(async (e) => {
     if (e && e.name === 'NotAllowedError') return toast('Press Space or click play to start');
@@ -1100,9 +1172,34 @@ $('#fwd16').onclick = () => jumpBars(16); $('#back16').onclick = () => jumpBars(
 // ---------------------------------------------------------------- queue: auto-play + shuffle over the list you're looking at
 let playHist = [];               // what played before, for Previous
 let shufQ = [], shufKey = '';    // shuffled copy of the current list; no repeats until it runs out
-const PLR = () => Object.assign({shuffle:false, auto:true}, L.settings.player || {});
+const PLR = () => Object.assign({shuffle:false, auto:true, tag:false, start:'B', vol:1}, L.settings.player || {});
 function setPlayer(p) { L.settings.player = Object.assign(PLR(), p); paintToggles(); saveSettings({player:L.settings.player}); }
-function paintToggles() { $('#shufbtn').setAttribute('aria-pressed', String(PLR().shuffle)); $('#autobtn').setAttribute('aria-pressed', String(PLR().auto)); }
+function paintToggles() { $('#shufbtn').setAttribute('aria-pressed', String(PLR().shuffle)); $('#autobtn').setAttribute('aria-pressed', String(PLR().auto)); $('#tagbtn').setAttribute('aria-pressed', String(PLR().tag)); }
+$('#tagbtn').onclick = () => { setPlayer({tag:!PLR().tag}); toast(PLR().tag ? 'Tag mode on: mood + stars + a comment word → next track' : 'Tag mode off'); };
+let volT = null;
+function setVol(v) { v = Math.max(0, Math.min(1, Math.round(v * 20) / 20)); audio.volume = v; $('#vol').value = v; clearTimeout(volT); volT = setTimeout(() => setPlayer({vol:v}), 400); }
+$('#vol').addEventListener('input', (e) => setVol(+e.target.value));
+// ---------------------------------------------------------------- tag mode: done tagging -> next track
+let advT = null;
+const tagged = (t) => !!(t && t.color && t.stars && parseComment(t.comment).tokens.length);
+function maybeAdvance(edits) {
+  clearTimeout(advT); if (!PLR().tag || sel().length !== 1) return;
+  const t = sel()[0]; if (!edits.some((e) => e.id === t.id && ['color', 'stars', 'comment'].includes(e.field)) || !tagged(t)) return;
+  const wait = edits.some((e) => e.field === 'comment') ? 1500 : 600;   // a little longer after a word, in case you add another
+  toast('Tagged · next track…', wait);
+  advT = setTimeout(() => { if (cursor !== t.id || !tagged(byId.get(t.id))) return;
+    const id = view[view.indexOf(t.id) + 1]; if (!id) return toast('End of the list');
+    cursor = id; selected = new Set([id]); anchor = id;
+    const sc = $('#scroll'), y = view.indexOf(id) * ROW_H; if (y < sc.scrollTop || y + ROW_H > sc.scrollTop + sc.clientHeight) sc.scrollTop = Math.max(0, y - sc.clientHeight / 3);
+    renderRows(); renderPanel(); playTrack(id); }, wait);
+}
+// ---------------------------------------------------------------- start new tracks at cue B (Settings → Playback)
+function startPoint(id) {   // seconds, null = beginning, undefined = not known yet
+  const mode = PLR().start; if (mode === 'start') return null;
+  const t = byId.get(id), h = t && t.hot && t.hot[mode]; if (h != null) return h;
+  const w = WAVES.get(id); if (!w) return undefined;
+  const c = !w.has_hot && w.suggest && w.suggest.cues && w.suggest.cues.find((x) => x.name === mode); return c ? c.t : null;
+}
 function nextId() {
   if (!view.length) return null;
   if (PLR().shuffle) {
@@ -1163,6 +1260,9 @@ act('nexttrack', 'Playback', 'Next track', ['N'], () => playNext(false));
 act('prevtrack', 'Playback', 'Previous track', ['B'], playPrev);
 act('fwd16', 'Playback', 'Jump 16 bars forward', ['→'], () => jumpBars(16));
 act('back16', 'Playback', 'Jump 16 bars back', ['←'], () => jumpBars(-16));
+act('tagmode', 'Playback', 'Tag mode on / off', ['Shift+T'], () => $('#tagbtn').click());
+act('voldown', 'Playback', 'Volume down', ['-'], () => setVol(audio.volume - 0.1));
+act('volup', 'Playback', 'Volume up', ['='], () => setVol(audio.volume + 0.1));
 act('shuffle', 'Playback', 'Shuffle on / off', ['X'], () => $('#shufbtn').click());
 act('auto', 'Playback', 'Auto-play on / off', ['L'], () => $('#autobtn').click());
 for (const n of ['A','B','C','D']) act('cue' + n, 'Cues', 'Jump to cue ' + n, [], () => jumpCue(n));
@@ -1239,6 +1339,10 @@ function openSettings() {
       <div class="krow"><span>Rows in the tag panel</span><span class="kkeys">${['top', 'genre', 'recent'].map((r) => `<button class="stog" data-wrow="${r}" aria-pressed="${ws.rows[r]}">${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}</span></div>
       <div class="krow"><span>Hide words that are one of your genre names<div class="help">${caught.length ? 'Hiding now: ' + caught.slice(0, 12).map(esc).join(', ') + (caught.length > 12 ? ' +' + (caught.length - 12) + ' more' : '') : 'None of your comment words is a genre name right now.'}</div></span><span class="kkeys"><button class="stog" id="hidegen" aria-pressed="${ws.hideGenres}">${ws.hideGenres ? 'On' : 'Off'}</button></span></div>
       <div class="krow" style="align-items:flex-start"><span>Hidden words<div class="help">Never suggested. Your comments keep them.</div></span><span class="kkeys">${ws.hidden.map((w) => `<span class="kchip"><span class="kbd big" style="cursor:default">${esc(w)}</span><button class="kx" data-unhide="${esc(w)}" aria-label="Stop hiding ${esc(w)}">×</button></span>`).join('')}<input id="hidein" placeholder="Hide a word + Enter" style="width:150px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;font-size:12px"></span></div></div>`;
+    const pr = PLR();
+    h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Playback</div>
+      <div class="krow"><span>Start new tracks at<div class="help">Your rekordbox cue first, else the suggested one, else the beginning.</div></span><span class="kkeys">${[['start', 'Beginning'], ['A', 'Cue A'], ['B', 'Cue B']].map(([v, l]) => `<button class="stog" data-start="${v}" aria-pressed="${pr.start === v}">${l}</button>`).join('')}</span></div>
+      <div class="krow"><span>“Recently added” covers the last</span><span class="kkeys"><input id="rdays" type="number" min="1" max="365" value="${L.settings.recentDays || 30}" style="width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> days</span></div></div>`;
     h += '<div class="sec"><div class="help" style="margin:0">Keyboard shortcuts: click a key to change it, × to remove it, + key to add another.</div></div>';
     if (recording) h += `<div class="sec rec">Press the new key for <b>${esc(recording.label)}</b>… <span class="help">Esc cancels</span></div>`;
     h += '<div class="sec"><div class="navh" style="padding:0 0 6px">Your shortcuts</div>';
@@ -1301,10 +1405,12 @@ function openSettings() {
   const close = () => { m.remove(); document.removeEventListener('keydown', onKey, true); };
   document.addEventListener('keydown', onKey, true);
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  m.addEventListener('change', (e) => { if (e.target.id === 'rdays') { L.settings.recentDays = Math.max(1, Math.min(365, +e.target.value || 30)); saveSettings({recentDays:L.settings.recentDays}); renderNav(); if (filter.kind === 'added') refilter(); } });
   m.addEventListener('keydown', (e) => { if (e.target.id === 'hidein' && e.key === 'Enter') { const v = e.target.value.trim(); if (!v) return; const w = WS(); if (!w.hidden.some((x) => x.toLowerCase() === v.toLowerCase())) w.hidden = [...w.hidden, v]; saveWords(w); setTimeout(() => { const i = m.querySelector('#hidein'); if (i) i.focus(); }); } });
   m.addEventListener('change', (e) => { if (draft && e.target.closest('.draft')) { readDraft(); if (e.target.id === 'dtype') draw(); } });
   m.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.start) { setPlayer({start:b.dataset.start}); return draw(); }
     if (b.dataset.wrow) { const w = WS(); w.rows[b.dataset.wrow] = !w.rows[b.dataset.wrow]; return saveWords(w); }
     if (b.id === 'hidegen') { const w = WS(); w.hideGenres = !w.hideGenres; return saveWords(w); }
     if (b.dataset.unhide) { const w = WS(); w.hidden = w.hidden.filter((x) => x !== b.dataset.unhide); return saveWords(w); }

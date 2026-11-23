@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.0 (Nov 23, 2026)
+- Tag mode (button in the player, ⇧T): once a track has a mood, stars and at least one comment word, it moves to the next track and plays it (waits 1.5 s after a word in case you add another).
+- New tracks start at cue B (your rekordbox cue, else the suggested one, else the beginning). Change it in Settings → Playback (Beginning / Cue A / Cue B). Clicking the waveform or a cue still goes where you click.
+- Batch genre: with several tracks selected, double-click "Genre" in the panel or right-click → Set genre….
+- Added column (sortable) and a Recently added view (last 30 days, changeable in Settings).
+- Missing files view; tracks on a drive that isn't plugged in show as one "isn't connected" note instead.
+- Duplicates view: same artist + title (ignoring capitals, feat. and "(Original Mix)"-style suffixes), labelled "same file twice" or "other version".
+- Volume slider in the player (− / =).
+- BPM / Key filter next to the genre search: BPM range, ±3% / ±6% around the playing track, Camelot keys, "Mixes with playing track".
+
 ## 1.14.0 (Nov 23, 2026)
 - Right-click a track (or a selection): Remove from the playlist you're viewing, Add to playlist…, Remove from playlist (with "2 of 5" counts for a selection), Show in Finder, Copy "Artist – Title", Google the genre, Revert unsynced changes.
 - ⌫ / Delete removes the selected tracks from the playlist you're viewing (like rekordbox).
