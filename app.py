@@ -1,0 +1,658 @@
+#!/usr/bin/env python3
+"""djlib: tag your rekordbox library fast (mood color, stars, playlists, comments) and sync it back.
+
+  python3.13 app.py          then open http://localhost:8765  (opens automatically)
+
+Reads rekordbox's database directly (works while rekordbox is open). Your edits wait as
+"pending" until you press Sync, which only runs with rekordbox closed, backs up master.db
+first, writes to rekordbox, and mirrors comment / stars / mood into the MP3 tags.
+"""
+import json
+import os
+import re
+import shutil
+import sys
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+try:
+    from pyrekordbox.masterdb import MasterDatabase
+except ImportError:
+    sys.exit("pyrekordbox 0.5+ is missing. Run:  python3.13 -m pip install pyrekordbox mutagen")
+from sqlalchemy import text
+
+HERE = Path(__file__).resolve().parent
+DATA = Path(os.environ.get("DJLIB_DATA", HERE / "data"))
+BACKUPS = Path(os.environ.get("DJLIB_BACKUPS", Path.home() / "Music" / "rb_backups"))
+FAKE_DB = os.environ.get("DJLIB_FAKE_DB")  # testing only: an unencrypted stand-in database
+PORT = int(os.environ.get("DJLIB_PORT", "8765"))
+KEEP_BACKUPS = 10
+try:
+    VERSION = (HERE / "VERSION").read_text().strip()
+except Exception:
+    VERSION = "dev"
+
+# your mood colors, in rekordbox's color order (rekordbox stores the color, the mood is your meaning)
+MOODS = [
+    {"n": 1, "mood": "Romantic", "color": "Pink", "hex": "#FF5FA2", "desc": "Romantic, sexy, vocal-heavy, commercial house, melodic pop vibes"},
+    {"n": 2, "mood": "Aggro", "color": "Red", "hex": "#F0443A", "desc": "Peak energy, bangers, intense techno, aggressive drops"},
+    {"n": 3, "mood": "Groovy", "color": "Orange", "hex": "#FF9A2E", "desc": "Groovy, upbeat, funky, warm house, feel-good disco vibes"},
+    {"n": 4, "mood": "Poppy", "color": "Yellow", "hex": "#F5D33B", "desc": "Happy, poppy, sing-along, summer vibes"},
+    {"n": 5, "mood": "Organic", "color": "Green", "hex": "#3CCB5A", "desc": "Organic, chill, deep house, nature-inspired, earthy"},
+    {"n": 6, "mood": "Fresh", "color": "Aqua", "hex": "#2DD4D9", "desc": "Fresh, tropical, modern pop, airy tracks, moody but synth bright"},
+    {"n": 7, "mood": "Moody", "color": "Blue", "hex": "#4A7BFF", "desc": "Darker, moody, melancholic, progressive, deep techno"},
+    {"n": 8, "mood": "Dark", "color": "Purple", "hex": "#A35BFF", "desc": "Mysterious, hypnotic, trippy, minimal, after hours vibes"},
+]
+VIBES = ["Trippy", "Banger", "Vocals", "Groovy", "Tribal", "Pretty", "Dark", "Vibey", "Dubby"]
+
+
+# ================================================================ rekordbox access
+def open_db():
+    return MasterDatabase(path=FAKE_DB, unlock=False) if FAKE_DB else MasterDatabase()
+
+
+def rb_running():
+    if FAKE_DB:
+        return os.environ.get("DJLIB_FAKE_RUNNING") == "1"
+    try:
+        from pyrekordbox.utils import get_rekordbox_pid
+        return bool(get_rekordbox_pid())
+    except Exception:
+        return False
+
+
+def db_dir(db):
+    d = getattr(db, "db_directory", None) or getattr(db, "_db_dir", None)
+    return Path(d) if d else Path(FAKE_DB).parent
+
+
+def color_maps(rows):
+    """rekordbox color id -> mood number (by color name), and back."""
+    by_name = {m["color"].lower(): m["n"] for m in MOODS}
+    to_mood, to_id = {}, {}
+    for cid, name in rows:
+        n = by_name.get((name or "").strip().lower())
+        if n:
+            to_mood[str(cid)] = n
+            to_id[n] = str(cid)
+    return to_mood, to_id
+
+
+def read_library():
+    db = open_db()
+    try:
+        q = lambda sql: db.session.execute(text(sql)).fetchall()
+        to_mood, _ = color_maps(q("SELECT ID, Commnt FROM djmdColor"))
+        tracks = {}
+        for r in q("""
+            SELECT c.ID, c.Title, a.Name, g.Name, k.ScaleName, l.Name, al.Name, c.BPM, c.Length,
+                   c.Rating, c.ColorID, c.Commnt, c.FolderPath, c.StockDate, c.AnalysisDataPath
+            FROM djmdContent c
+            LEFT JOIN djmdArtist a ON a.ID = c.ArtistID
+            LEFT JOIN djmdGenre g ON g.ID = c.GenreID
+            LEFT JOIN djmdKey k ON k.ID = c.KeyID
+            LEFT JOIN djmdLabel l ON l.ID = c.LabelID
+            LEFT JOIN djmdAlbum al ON al.ID = c.AlbumID
+            WHERE IFNULL(c.rb_local_deleted, 0) = 0"""):
+            tid = str(r[0])
+            bpm = r[7] or 0
+            tracks[tid] = {
+                "id": tid, "title": r[1] or "", "artist": r[2] or "", "genre": r[3] or "",
+                "key": r[4] or "", "label": r[5] or "", "album": r[6] or "",
+                "bpm": round(bpm / 100, 1) if bpm > 1000 else bpm, "length": r[8] or 0,
+                "stars": int(r[9] or 0), "color": to_mood.get(str(r[10] or "0"), 0),
+                "comment": r[11] or "", "path": r[12] or "", "added": str(r[13] or ""), "pl": [],
+                "_anlz": r[14] or "",
+            }
+        playlists = []
+        for r in q("""SELECT ID, Name, ParentID, Seq, Attribute, SmartList FROM djmdPlaylist
+                      WHERE IFNULL(rb_local_deleted, 0) = 0"""):
+            playlists.append({"id": str(r[0]), "name": r[1] or "", "parent": str(r[2] or "root"),
+                              "seq": r[3] or 0, "folder": r[4] == 1, "smart": bool(r[5]) or r[4] == 4})
+        for pid, cid in q("""SELECT PlaylistID, ContentID FROM djmdSongPlaylist
+                             WHERE IFNULL(rb_local_deleted, 0) = 0"""):
+            t = tracks.get(str(cid))
+            if t is not None:
+                t["pl"].append(str(pid))
+        for cid, kind, ms in q("""SELECT ContentID, Kind, InMsec FROM djmdCue
+                                  WHERE IFNULL(rb_local_deleted, 0) = 0"""):
+            t = tracks.get(str(cid))
+            if t is not None:
+                t.setdefault("_cues", []).append({"kind": int(kind or 0), "t": round((ms or 0) / 1000, 3)})
+        global SHARE_DIR
+        SHARE_DIR = db_dir(db) / "share"
+        return tracks, playlists
+    finally:
+        db.close()
+
+
+def backup_db():
+    db = open_db()
+    try:
+        src = db_dir(db)
+    finally:
+        db.close()
+    out = BACKUPS / ("djlib-" + time.strftime("%Y%m%d-%H%M%S"))
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("master.db", "masterPlaylists6.xml"):
+        if (src / name).exists():
+            shutil.copy2(src / name, out / name)
+    old = sorted(p for p in BACKUPS.glob("djlib-*") if p.is_dir())
+    for p in old[:-KEEP_BACKUPS]:
+        shutil.rmtree(p, ignore_errors=True)
+    return out
+
+
+def write_to_rekordbox(changes, new_playlists):
+    """changes: [{id, field, value}]. Everything lands in one commit, or nothing does."""
+    db = open_db()
+    try:
+        _, mood_to_id = color_maps(db.session.execute(text("SELECT ID, Commnt FROM djmdColor")).fetchall())
+        created = {}
+        used = {c["field"][3:] for c in changes if c["field"].startswith("pl:")}
+        for tmp, name in new_playlists.items():
+            if tmp in used:
+                created[tmp] = str(db.create_playlist(name).ID)
+        for ch in changes:
+            c = db.get_content(ID=ch["id"])
+            f, v = ch["field"], ch["value"]
+            if f == "color":
+                c.ColorID = mood_to_id.get(int(v), "0") if v else "0"
+            elif f == "stars":
+                c.Rating = int(v)
+            elif f == "comment":
+                c.Commnt = v
+            elif f.startswith("pl:"):
+                pid = created.get(f[3:], f[3:])
+                song = db.get_playlist_songs(PlaylistID=pid, ContentID=c.ID).first()
+                if v and song is None:
+                    db.add_to_playlist(pid, c)
+                elif not v and song is not None:
+                    db.remove_from_playlist(pid, song)
+        db.commit()
+        return created
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
+def write_file_tags(path, mood, stars, comment, fields):
+    """Mirror into the MP3 itself as a backup: comment (COMM), stars (POPM), mood (TXXX:MOOD)."""
+    if not path.lower().endswith(".mp3"):
+        return "skipped (not an MP3)"
+    if not os.path.exists(path):
+        return "file not found (is the T7 plugged in?)"
+    from mutagen.id3 import ID3, ID3NoHeaderError, COMM, POPM, TXXX
+    try:
+        t = ID3(path)
+    except ID3NoHeaderError:
+        t = ID3()
+    if "comment" in fields:
+        for k in list(t.keys()):
+            if k.startswith("COMM") and t[k].desc in ("", "ID3v1 Comment"):
+                del t[k]
+        if comment:
+            t.add(COMM(encoding=3, lang="eng", desc="", text=comment))
+    if "stars" in fields:
+        t.delall("POPM:Windows Media Player 9 Series")
+        if stars:
+            t.add(POPM(email="Windows Media Player 9 Series", rating=[0, 1, 64, 128, 196, 255][stars], count=0))
+    if "color" in fields:
+        t.delall("TXXX:MOOD")
+        m = next((x for x in MOODS if x["n"] == mood), None)
+        if m:
+            t.add(TXXX(encoding=3, desc="MOOD", text=f'{m["mood"]} ({m["color"]})'))
+    ver = t.version[1] if getattr(t, "version", None) else 3
+    t.save(path, v2_version=3 if ver == 3 else 4)
+    return "ok"
+
+
+# ================================================================ waveform + beat grid + phrases (rekordbox's own analysis)
+SHARE_DIR = None
+WAVE_CACHE = {}
+# rekordbox phrase names depend on the track's overall "mood" (high / mid / low energy)
+PHRASES = {
+    1: {1: "Intro", 2: "Up", 3: "Down", 5: "Chorus", 6: "Outro"},
+    2: {1: "Intro", 2: "Verse 1", 3: "Verse 2", 4: "Verse 3", 5: "Verse 4", 6: "Verse 5", 7: "Verse 6",
+        8: "Bridge", 9: "Chorus", 10: "Outro"},
+    3: {1: "Intro", 2: "Verse 1", 3: "Verse 1", 4: "Verse 1", 5: "Verse 2", 6: "Verse 2", 7: "Verse 2",
+        8: "Bridge", 9: "Chorus", 10: "Outro"},
+}
+
+
+def read_wave(rel, cols=1000):
+    """Color waveform (PWV5, 150 columns/s) squeezed to `cols`, downbeats, and phrases."""
+    import numpy as np
+    from pyrekordbox.anlz import AnlzFile
+    if not rel or SHARE_DIR is None:
+        return {"error": "no analysis"}
+    d = (SHARE_DIR / rel.replace("\\", "/").strip("/")).parent
+    dat, ext = d / "ANLZ0000.DAT", d / "ANLZ0000.EXT"
+    out = {"cols": [], "down": [], "phr": [], "dur": 0, "color": False}
+    times = beats = None
+    if dat.exists():
+        D = AnlzFile.parse_file(dat)
+        if "PQTZ" in D.keys():
+            b, bpm, t = D.get("PQTZ")
+            beats, times = list(np.asarray(b)), np.asarray(t, float)
+            out["down"] = [round(float(x), 3) for x, k in zip(times, beats) if k == 1]
+            out["bpm"] = round(float(np.asarray(bpm)[0]), 2) if len(bpm) else 0
+    X = AnlzFile.parse_file(ext) if ext.exists() else None
+    if X is not None and "PWV5" in X.keys():
+        h, c = X.get("PWV5")
+        h, c = np.asarray(h, float), np.asarray(c, float)
+        n = len(h)
+        out["dur"], out["color"] = round(n / 150, 2), True
+        edges = np.linspace(0, n, cols + 1).astype(int)
+        for a, b in zip(edges[:-1], edges[1:]):
+            b = max(b, a + 1)
+            seg_h, seg_c = h[a:b], c[a:b]
+            hh = float(np.percentile(seg_h, 75)) if len(seg_h) else 0.0  # max flattens techno into a wall
+            w = seg_h + 1e-6
+            rgb = (seg_c * w[:, None]).sum(0) / w.sum() if len(seg_c) else np.zeros(3)
+            rgb = np.clip(rgb / np.array([14.0, 7.0, 7.0]), 0, 1)  # rekordbox RGB mode: red = lows, green = mids, blue = highs
+            out["cols"].append([hh] + [int(255 * v ** 0.6) for v in rgb])
+        top = max((col[0] for col in out["cols"]), default=0) or 1
+        for col in out["cols"]:
+            col[0] = int(min(1.0, col[0] / top * 0.95) * 255)
+    elif dat.exists() and "PWAV" in AnlzFile.parse_file(dat).keys():
+        hts, _ = AnlzFile.parse_file(dat).get("PWAV")
+        hts = np.asarray(hts, float)
+        out["cols"] = [[int(min(v, 31) / 31 * 255), 200, 205, 215] for v in hts]
+        out["dur"] = float(times[-1]) if times is not None else 0
+    if X is not None and "PSSI" in X.keys() and times is not None:
+        try:
+            p = X.get("PSSI")
+            names = PHRASES.get(int(p.mood), {})
+            for e in p.entries:
+                i = int(e.beat) - 1
+                if 0 <= i < len(times):
+                    out["phr"].append({"t": round(float(times[i]), 3), "k": int(e.kind), "name": names.get(int(e.kind), "Phrase")})
+            out["phr_mood"] = {1: "high", 2: "mid", 3: "low"}.get(int(p.mood), "")
+        except Exception:
+            pass
+    return out
+
+
+def suggest_cues(w, phrase_bars=32):
+    """Hot cues A-D: B = drop 1, A = 32 bars before; D = drop 2, C = 32 bars before.
+    Drops come from rekordbox's phrase analysis (a chorus that follows a build or breakdown);
+    when that isn't there, from the biggest energy jumps in the waveform, on the beat grid."""
+    down = w.get("down") or []
+    if len(down) < 2 * phrase_bars:
+        return {"error": "track too short or no beat grid"}
+    bar = lambda t: min(range(len(down)), key=lambda i: abs(down[i] - t))
+    flags, method = [], "phrase"
+    phr = w.get("phr") or []
+    drops = [bar(p["t"]) for i, p in enumerate(phr)
+             if p["name"] == "Chorus" and i > 0 and phr[i - 1]["name"] not in ("Chorus", "Intro")]
+
+    def energy_drops():
+        cols, dur = w.get("cols") or [], w.get("dur") or 0
+        if not cols or not dur:
+            return []
+        n = len(cols)
+        e = []
+        for b in range(len(down)):
+            a = int(down[b] / dur * n)
+            z = int((down[b + 1] if b + 1 < len(down) else dur) / dur * n)
+            seg = [c[0] for c in cols[a:max(z, a + 1)]]
+            e.append(sum(seg) / len(seg) if seg else 0)
+        hi = sorted(e)[int(len(e) * 0.9)] or 1
+        score = {}
+        for b in range(8, len(e) - 8):
+            after, before = sum(e[b:b + 8]) / 8, sum(e[b - 8:b]) / 8
+            # a drop needs a dip before it AND full energy earlier in the track (so not the intro kick-in)
+            reached = max(e[:max(1, b - 8)]) >= 0.8 * hi
+            if after >= 0.8 * hi and before < 0.85 * after and reached:
+                score[b] = (after - before) * (1.15 if b % 8 == 0 else 1)
+        picked = []
+        for b in sorted(score, key=lambda k: -score[k]):
+            if score[b] >= 0.4 * max(score.values()) and all(abs(b - p) >= phrase_bars for p in picked):
+                picked.append(b)
+        return sorted(picked)
+
+    if not drops:
+        drops, method = energy_drops(), "energy"
+    if not drops:
+        return {"error": "no clear drop found", "method": method}
+    d1 = drops[0]
+    later = [d for d in drops if d - d1 >= phrase_bars]
+    if not later and method == "phrase":
+        later = [d for d in energy_drops() if d - d1 >= phrase_bars]
+        if later:
+            flags.append("drop 2 from energy, not phrases: check by ear")
+    cues = []
+    a = d1 - phrase_bars
+    if a < 0:
+        flags.append(f"drop 1 is only {d1} bars in: A set to bar 1")
+        a = 0
+    cues += [{"name": "A", "t": down[a], "bar": a + 1, "what": f"{phrase_bars} bars before drop 1"},
+             {"name": "B", "t": down[d1], "bar": d1 + 1, "what": "drop 1"}]
+    if later:
+        d2 = later[0]
+        cues += [{"name": "C", "t": down[d2 - phrase_bars], "bar": d2 - phrase_bars + 1, "what": f"{phrase_bars} bars before drop 2"},
+                 {"name": "D", "t": down[d2], "bar": d2 + 1, "what": "drop 2"}]
+    else:
+        flags.append(f"no second drop {phrase_bars}+ bars after drop 1: C and D left empty")
+    if method == "energy":
+        flags.append("no rekordbox phrase data: drops guessed from energy, check by ear")
+    return {"cues": cues, "method": method, "flags": flags}
+
+
+def wave_for(track):
+    key = track.get("_anlz", "")
+    if key not in WAVE_CACHE:
+        if len(WAVE_CACHE) > 300:
+            WAVE_CACHE.pop(next(iter(WAVE_CACHE)))
+        try:
+            WAVE_CACHE[key] = read_wave(key)
+        except Exception as e:
+            WAVE_CACHE[key] = {"error": f"{e.__class__.__name__}: {e}"}
+    return WAVE_CACHE[key]
+
+
+# ================================================================ app state
+class State:
+    def __init__(self):
+        self.lock = threading.Lock()
+        DATA.mkdir(parents=True, exist_ok=True)
+        self.pending = self._load("pending.json", {"tracks": {}, "new_playlists": {}})
+        self.settings = self._load("settings.json", {"quick": []})
+        self.tracks, self.playlists, self.loaded_at = {}, [], 0
+        self.reload()
+
+    def _load(self, name, default):
+        try:
+            return json.load(open(DATA / name, encoding="utf-8"))
+        except Exception:
+            return default
+
+    def _save(self, name, obj):
+        tmp = DATA / (name + ".tmp")
+        json.dump(obj, open(tmp, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+        tmp.replace(DATA / name)
+
+    def reload(self):
+        self.tracks, self.playlists = read_library()
+        self.loaded_at = time.time()
+
+    def base(self, tid, field):
+        t = self.tracks.get(tid)
+        if t is None:
+            return None
+        if field.startswith("pl:"):
+            return field[3:] in t["pl"]
+        return t[field]
+
+    def view(self, tid):
+        """A track as the app shows it: rekordbox values with your pending edits on top."""
+        t = {k: v for k, v in self.tracks[tid].items() if not k.startswith("_")}
+        t["pl"] = list(t["pl"])
+        p = self.pending["tracks"].get(tid, {})
+        for f, e in p.items():
+            if f.startswith("pl:"):
+                pid = f[3:]
+                if e["value"] and pid not in t["pl"]:
+                    t["pl"].append(pid)
+                if not e["value"] and pid in t["pl"]:
+                    t["pl"].remove(pid)
+            else:
+                t[f] = e["value"]
+        t["pending"] = sorted(p.keys())
+        return t
+
+    def all_playlists(self):
+        extra = [{"id": k, "name": v, "parent": "root", "seq": 10**6, "folder": False, "smart": False, "new": True}
+                 for k, v in self.pending["new_playlists"].items()]
+        return self.playlists + extra
+
+    def pending_count(self):
+        return sum(len(v) for v in self.pending["tracks"].values())
+
+    def edit(self, edits):
+        changed = set()
+        for e in edits:
+            tid, f, v = str(e["id"]), e["field"], e["value"]
+            if tid not in self.tracks or not (f in ("color", "stars", "comment") or f.startswith("pl:")):
+                continue
+            if f == "color":
+                v = int(v or 0)
+            elif f == "stars":
+                v = max(0, min(5, int(v or 0)))
+            elif f == "comment":
+                v = str(v or "")
+            else:
+                v = bool(v)
+            b = self.base(tid, f)
+            p = self.pending["tracks"].setdefault(tid, {})
+            if v == b:
+                p.pop(f, None)
+            else:
+                p[f] = {"value": v, "base": b}
+            if not p:
+                self.pending["tracks"].pop(tid, None)
+            changed.add(tid)
+        self._save("pending.json", self.pending)
+        return [self.view(t) for t in changed]
+
+    def new_playlist(self, name):
+        tmp = "new-" + str(int(time.time() * 1000))
+        self.pending["new_playlists"][tmp] = name.strip()[:120] or "New playlist"
+        self._save("pending.json", self.pending)
+        return tmp
+
+    def preview(self):
+        """Compare pending edits with what's in rekordbox right now (it may have changed since)."""
+        fresh, _ = read_library()
+        pl_names = {p["id"]: p["name"] for p in self.all_playlists()}
+        changes, conflicts, already = [], [], 0
+        for tid, fields in self.pending["tracks"].items():
+            ft = fresh.get(tid)
+            if ft is None:
+                continue
+            for f, e in fields.items():
+                now = (f[3:] in ft["pl"]) if f.startswith("pl:") else ft[f]
+                row = {"key": f"{tid}|{f}", "id": tid, "field": f, "title": ft["title"], "artist": ft["artist"],
+                       "from": e["base"], "to": e["value"], "rekordbox": now,
+                       "playlist": pl_names.get(f[3:], "") if f.startswith("pl:") else ""}
+                if now == e["value"]:
+                    already += 1
+                elif now != e["base"]:
+                    conflicts.append(row)
+                else:
+                    changes.append(row)
+        return {"changes": changes, "conflicts": conflicts, "already": already,
+                "rekordbox_running": rb_running(), "pending": self.pending_count()}
+
+    def sync(self, choices):
+        if rb_running():
+            return {"ok": False, "error": "rekordbox is open. Quit it, then sync."}
+        pv = self.preview()
+        todo = pv["changes"] + [c for c in pv["conflicts"] if choices.get(c["key"], "app") == "app"]
+        report = {"ok": True, "written": len(todo), "kept_rekordbox": len(pv["conflicts"]) - (len(todo) - len(pv["changes"])),
+                  "files": {"ok": 0, "problems": []}}
+        if todo:
+            report["backup"] = str(backup_db())
+            write_to_rekordbox([{"id": c["id"], "field": c["field"], "value": c["to"]} for c in todo],
+                               self.pending["new_playlists"])
+            by_track = {}
+            for c in todo:
+                if not c["field"].startswith("pl:"):
+                    by_track.setdefault(c["id"], set()).add(c["field"])
+            for tid, fields in by_track.items():
+                v = self.view(tid)
+                try:
+                    res = write_file_tags(v["path"], v["color"], v["stars"], v["comment"], fields)
+                except Exception as e:
+                    res = f"error: {e.__class__.__name__}: {e}"
+                if res == "ok":
+                    report["files"]["ok"] += 1
+                else:
+                    report["files"]["problems"].append({"title": v["title"], "result": res})
+        self.pending = {"tracks": {}, "new_playlists": {}}
+        self._save("pending.json", self.pending)
+        self.reload()
+        return report
+
+    def discard(self):
+        self.pending = {"tracks": {}, "new_playlists": {}}
+        self._save("pending.json", self.pending)
+
+
+# ================================================================ web server
+class Handler(BaseHTTPRequestHandler):
+    state: State = None
+
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        S = self.state
+        try:
+            if u.path in ("/", "/index.html"):
+                body = (HERE / "static" / "index.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            elif u.path == "/api/library":
+                with S.lock:
+                    if parse_qs(u.query).get("reload"):
+                        S.reload()
+                    self._json({"tracks": [S.view(t) for t in S.tracks], "playlists": S.all_playlists(),
+                                "moods": MOODS, "vibes": VIBES, "settings": S.settings,
+                                "pending": S.pending_count(), "rekordbox_running": rb_running()})
+            elif u.path == "/api/status":
+                self._json({"pending": S.pending_count(), "rekordbox_running": rb_running(), "version": VERSION})
+            elif u.path == "/api/sync/preview":
+                with S.lock:
+                    self._json(S.preview())
+            elif u.path.startswith("/api/wave/"):
+                t = S.tracks.get(unquote(u.path[10:]))
+                if not t:
+                    self._json({"error": "unknown track"})
+                else:
+                    w = dict(wave_for(t))
+                    w["cues"] = sorted(t.get("_cues", []), key=lambda c: c["t"])
+                    w["has_hot"] = any(c["kind"] > 0 for c in w["cues"])
+                    if not w.get("error") and not w["has_hot"]:
+                        w["suggest"] = suggest_cues(w)
+                    self._json(w)
+            elif u.path.startswith("/audio/"):
+                self._audio(unquote(u.path[7:]))
+            else:
+                self._json({"error": "not found"}, 404)
+        except Exception as e:
+            self._json({"error": f"{e.__class__.__name__}: {e}"}, 500)
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        S = self.state
+        try:
+            b = self._body()
+            with S.lock:
+                if u.path == "/api/edit":
+                    self._json({"tracks": S.edit(b.get("edits", [])), "pending": S.pending_count()})
+                elif u.path == "/api/playlist/new":
+                    tmp = S.new_playlist(b.get("name", ""))
+                    self._json({"id": tmp, "playlists": S.all_playlists()})
+                elif u.path == "/api/settings":
+                    if "quick" in b:
+                        S.settings["quick"] = [str(x) for x in b["quick"]][:5]
+                    if "recent" in b:
+                        S.settings["recent"] = [str(x) for x in b["recent"]][:3]
+                    if "collapsed" in b:
+                        S.settings["collapsed"] = [str(x) for x in b["collapsed"]][:200]
+                    S._save("settings.json", S.settings)
+                    self._json({"settings": S.settings})
+                elif u.path == "/api/sync/apply":
+                    self._json(S.sync(b.get("choices", {})))
+                elif u.path == "/api/discard":
+                    S.discard()
+                    self._json({"pending": 0})
+                elif u.path == "/api/quit":
+                    self._json({"ok": True, "pending_saved": S.pending_count()})
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                else:
+                    self._json({"error": "not found"}, 404)
+        except Exception as e:
+            self._json({"error": f"{e.__class__.__name__}: {e}"}, 500)
+
+    def _audio(self, tid):
+        t = self.state.tracks.get(tid)
+        if not t or not os.path.exists(t["path"]):
+            return self._json({"error": "file not found (is the T7 plugged in?)"}, 404)
+        size = os.path.getsize(t["path"])
+        start, end = 0, size - 1
+        m = re.match(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+        if m:
+            if m.group(1):
+                start = int(m.group(1))
+                if m.group(2):
+                    end = min(int(m.group(2)), size - 1)
+            elif m.group(2):
+                start = max(0, size - int(m.group(2)))
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        else:
+            self.send_response(200)
+        ext = os.path.splitext(t["path"])[1].lower()
+        self.send_header("Content-Type", {".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav",
+                                          ".aiff": "audio/aiff", ".aif": "audio/aiff", ".flac": "audio/flac"}.get(ext, "application/octet-stream"))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        with open(t["path"], "rb") as fh:
+            fh.seek(start)
+            left = end - start + 1
+            try:
+                while left > 0:
+                    chunk = fh.read(min(65536, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+
+
+def main():
+    print(f"DJ Library {VERSION}. Reading your rekordbox library...")
+    Handler.state = State()
+    print(f"{len(Handler.state.tracks):,} tracks, {len(Handler.state.playlists)} playlists, "
+          f"{Handler.state.pending_count()} pending edits.")
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    url = f"http://localhost:{PORT}"
+    print(f"Open {url}   (Ctrl+C to stop)")
+    if "--no-browser" not in sys.argv:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped. Pending edits are saved and will be there next time.")
+
+
+if __name__ == "__main__":
+    main()

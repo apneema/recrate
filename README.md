@@ -1,0 +1,49 @@
+# DJ Library
+
+Tag a rekordbox library fast (mood color, energy stars, playlists, comments) and sync it straight back into rekordbox v6, then on to the XDJ-AZ.
+
+Reads rekordbox's own database and analysis (waveforms, beat grid, phrases). Edits wait as "pending" until you press **Sync**, which runs only with rekordbox closed, backs up `master.db` first, and mirrors comment / stars / mood into the MP3 tags.
+
+## Setup (once per Mac)
+
+1. Install **Python 3.13** from [python.org](https://www.python.org/downloads/macos/), then run *Install Certificates.command* from the Python folder in Applications.
+2. Install the two libraries:
+   ```
+   python3.13 -m pip install -r requirements.txt
+   ```
+3. Clone this repo to `~/Music/djlib`.
+4. Drag **DJ Library.app** to the Dock. First launch: right-click → Open (it isn't signed by Apple).
+
+## Using it
+
+Open **DJ Library** from the Dock. It updates itself from GitHub, starts, and opens in its own window. **Quit** in the top bar stops it; unsynced edits are kept.
+
+Without the app: `python3.13 app.py`, then open http://localhost:8765.
+
+| Key | Does |
+| --- | --- |
+| Space / double-click | Play |
+| J / K | Next / previous track |
+| 1–8, 0 | Mood (Romantic, Aggro, Groovy, Poppy, Organic, Fresh, Moody, Dark), clear |
+| ⇧1 ⇧3 ⇧5, ⇧0 | Stars, clear |
+| Q W E R T | Pinned playlists (📌 in the sidebar) |
+| A S D | Last 3 playlists added to |
+| P | Any playlist (search, create) |
+| C | Comment note |
+| ← / → | Jump 16 bars |
+| ⌘Z | Undo |
+
+## Where things live
+
+- Your settings and unsynced edits: `data/` (not in git)
+- rekordbox backups: `~/Music/rb_backups` (last 10 kept)
+- Tests for writing into rekordbox: `tools/rbtest.py` (color, stars, comment, playlist) and `tools/rbcues.py` (hot cues)
+
+## Roll back
+
+```
+git checkout v1.2.0      # any earlier version
+git checkout main        # back to the latest
+```
+
+Built with Claude.

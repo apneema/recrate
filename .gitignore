@@ -1,0 +1,8 @@
+# your data: never goes to GitHub
+data/
+*.log
+library_scan.json
+# Python / macOS noise
+__pycache__/
+*.pyc
+.DS_Store

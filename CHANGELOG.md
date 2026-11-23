@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.3.0 (Nov 23, 2026)
+- Suggested hot cues A–D on tracks with no cues: B = drop 1, A = 32 bars before; D = drop 2, C = 32 bars before. Drops come from rekordbox's phrase analysis, falling back to energy jumps. Shown on the waveform and in the tag panel (preview only).
+- Waveform colors match rekordbox's RGB mode.
+- Mac app: `DJ Library.app` launcher with auto-update from GitHub; Quit button.
+- `tools/rbcues.py`: one-track test for writing hot cues into rekordbox (passed).
+
+## 1.2.0 (Nov 23, 2026)
+- Waveform in the player from rekordbox's own analysis: 16-bar lines, phrase strip, existing cues, click to play from a point.
+
+## 1.1.0 (Nov 23, 2026)
+- Double-click plays a track.
+- Playlists column: hover shows every playlist with its folder path.
+- Sidebar sections and playlist folders collapse (remembered).
+- Tag panel: last 3 playlists added on keys A S D.
+
+## 1.0.0 (Nov 23, 2026)
+- Library view, mood colors (Romantic, Aggro, Groovy, Poppy, Organic, Fresh, Moody, Dark), 1/3/5 stars, playlists, comment chips, keyboard tagging, undo.
+- Sync to rekordbox: preview, conflict choice, backup of master.db before every write, mirror into MP3 tags.
