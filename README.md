@@ -37,7 +37,9 @@ Without the app: `python3.13 app.py`, then open http://localhost:8765.
 | N / B | Next / previous track |
 | X / L | Shuffle / auto-play on or off |
 
-Double-click the title, artist or genre in the tag panel to edit them.
+Double-click the title, artist or genre in the tag panel to edit them. The 🔍 next to them Googles the track's genre.
+
+Cues: right-click the waveform to set, move or remove hot cues A–D (snapped to the beat), or ⌥A–⌥D at the playhead. They're written to rekordbox on Sync.
 
 These are the defaults. Change any of them, or add your own (a specific playlist, a comment word, mood + stars in one press, jump to a cue), under ⚙ Settings.
 

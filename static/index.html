@@ -52,6 +52,11 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #gsearch::placeholder{color:var(--text2)}.gfilt.on #gsearch{border-color:var(--text)}.gfilt.on #gsearch::placeholder{color:var(--text)}
 #gclear{position:absolute;right:4px;top:4px;width:20px;height:20px;border:0;border-radius:4px;background:none;color:var(--muted);display:none;cursor:pointer}.gfilt.on #gclear{display:block}#gclear:hover{color:var(--text)}
 #gdrop{position:absolute;top:32px;left:0;z-index:25;width:300px;max-width:calc(100vw - 24px);max-height:min(60vh,440px);overflow:auto;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+#cuemenu{position:fixed;z-index:40;width:230px;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.cuechip{width:18px;height:16px;flex:none;border-radius:3px;background:#3CCB5A;color:#0E0F12;font:600 10px Inter,system-ui;display:grid;place-items:center}.cuechip.off{background:#3A3F4A;color:var(--text)}.cuechip.sug{background:#2DD4D9}
+.tinfo{position:relative;padding-right:34px}
+.gglbtn{position:absolute;right:0;bottom:0;width:30px;height:30px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);display:grid;place-items:center;cursor:pointer}
+.gglbtn:hover{color:var(--text);border-color:var(--muted)}
 .gopt{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--text);font-size:13px;text-align:left;cursor:pointer}
 .gopt.hl{background:var(--field)}.gopt .bx{width:14px;height:14px;flex:none;border:1px solid #6B7080;border-radius:3px;display:grid;place-items:center;font-size:10px}
 .gopt.sel .bx{background:var(--text);border-color:var(--text);color:var(--panel2)}.gopt .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gopt .gc{color:var(--faint);font-size:12px}
@@ -189,7 +194,7 @@ button.navh:hover{color:var(--text2)}
     <button class="play" id="playbtn" aria-label="Play"><svg id="playicon" width="14" height="14" viewBox="0 0 24 24" fill="#0E0F12" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg></button>
     <button class="pbtn" id="nextbtn" aria-label="Next track" title="Next (N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
     <div class="np"><div id="npt" style="font-weight:600">Nothing playing</div><div id="npa" style="color:var(--muted);font-size:13px">Space plays the selected track</div></div>
-    <div class="wavebox" id="wavebox"><canvas id="wave" role="img" aria-label="Waveform. Click to play from that point."></canvas><div class="wtip" id="wtip"></div></div>
+    <div class="wavebox" id="wavebox"><canvas id="wave" role="img" aria-label="Waveform. Click to play from that point, right-click to set a cue."></canvas><div class="wtip" id="wtip"></div></div>
     <span class="time mono" id="time">0:00 / 0:00</span>
     <button class="btn" id="back16">← 16 bars</button><button class="btn" id="fwd16">16 bars →</button>
     <button class="pbtn tog" id="shufbtn" aria-pressed="false" title="Shuffle the current list (X)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -253,8 +258,8 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); }
-function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : t[f]; }
+function applyTracks(ts) { for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); if (W) drawWave(); }
+function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
 const moodOf = (n) => L.moods.find((m) => m.n === n);
@@ -559,10 +564,11 @@ function renderPanel() {
   if (!ts.length) { P.innerHTML = '<div class="empty">Click a track to tag it.<br><br><div class="help">Space play · double-click plays · J/K next/prev · 1–8 mood · 0 clear<br>⇧1 ⇧3 ⇧5 stars · Q W E R T pinned · A S D recent · P any playlist<br>C comment note · ←/→ 16 bars · ⌘Z undo · / search<br>N next · B previous · X shuffle · L auto-play</div></div>'; return; }
   const one = ts.length === 1 ? ts[0] : null;
   const cm = one ? moodOf(one.color) : null;
-  let h = `<div><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
+  let h = `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
   const meta = (f, v, empty) => `<span class="meta${v ? '' : ' none'}" data-meta="${f}" title="Double-click to edit">${esc(v || empty)}</span>`;
   h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}</div>`
            : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div>`;
+  if (one) h += `<button class="gglbtn" id="googlegenre" title="Google this track's genre" aria-label="Google this track's genre"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>`;
   h += '</div>';
   h += `<div><div class="lab"><b>Mood</b><span>1–8 · 0 clears</span></div><div class="moods">`;
   L.moods.forEach((m) => { const s = state(ts, (t) => t.color === m.n);
@@ -647,7 +653,13 @@ function openGenrePicker(t) {
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
   draw(); $('#gq').focus();
 }
+function googleGenre() {
+  const t = sel().length === 1 ? sel()[0] : null; if (!t) return;
+  const title = t.title.replace(/\s*[(\[](original|extended|radio|club)( mix| edit| version)?[)\]]/ig, '').trim();
+  window.open('https://www.google.com/search?q=' + encodeURIComponent([title, t.artist, 'genre'].filter(Boolean).join(' ')), '_blank');
+}
 $('#panel').addEventListener('click', (e) => {
+  if (e.target.closest('#googlegenre')) return googleGenre();
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.mood) setMood(+b.dataset.mood);
   else if (b.dataset.stars) setStars(+b.dataset.stars);
@@ -780,11 +792,31 @@ async function showWave(id) {
 }
 function cueMarks() {
   if (!W || !W.cues) return [];
-  const hot = W.cues.filter((c) => c.kind > 0), kinds = [...new Set(hot.map((c) => c.kind))].sort((a, b) => a - b);
+  const t = byId.get(waveId), hot = (t && t.hot) || {}, pend = new Set((t && t.pending) || []);
   const marks = W.cues.filter((c) => c.kind === 0).map((c) => ({...c, kind:'memory', name:'Memory cue'}));
-  for (const c of hot) marks.push({t:c.t, kind:'hot', name:'ABCDEFGH'[kinds.indexOf(c.kind)] || '?', what:'hot cue in rekordbox'});
-  if (!W.has_hot && W.suggest && W.suggest.cues) for (const c of W.suggest.cues) marks.push({...c, kind:'suggest'});
+  for (const [name, at] of Object.entries(hot)) if (at !== null && at !== undefined)
+    marks.push({t:at, kind:'hot', name, pending:pend.has('cue:' + name), what:pend.has('cue:' + name) ? 'set here, not synced yet' : 'hot cue in rekordbox'});
+  // suggestions only when rekordbox has no hot cues for this track and you haven't set any
+  if (!W.has_hot && !marks.some((m) => m.kind === 'hot') && W.suggest && W.suggest.cues) for (const c of W.suggest.cues) marks.push({...c, kind:'suggest'});
   return marks;
+}
+function snapBeat(t) {   // nearest beat on rekordbox's grid (quantize)
+  const d = (W && W.down) || []; if (d.length < 2) return t;
+  let i = d.findIndex((x) => x > t) - 1; if (i < 0) i = t < d[0] ? 0 : d.length - 2; i = Math.min(i, d.length - 2);
+  const beat = (d[i + 1] - d[i]) / 4; return Math.max(0, +(d[i] + Math.round((t - d[i]) / beat) * beat).toFixed(3));
+}
+function setCue(name, at) {
+  const t = byId.get(waveId); if (!t) return;
+  if (at === null) return edit([{id:t.id, field:'cue:' + name, value:null}], 'Removed cue ' + name);
+  at = snapBeat(at); edit([{id:t.id, field:'cue:' + name, value:at}], 'Cue ' + name + ' at ' + fmtTime(at));
+}
+function cueAtPlayhead(name) {
+  if (!waveId || waveId !== playingId) return toast('Play the selected track, then set cue ' + name);
+  setCue(name, audio.currentTime);
+}
+function addSuggested() {
+  const t = byId.get(waveId); const sg = cueMarks().filter((m) => m.kind === 'suggest'); if (!t || !sg.length) return;
+  edit(sg.map((c) => ({id:t.id, field:'cue:' + c.name, value:c.t})), 'Added suggested cues ' + sg.map((c) => c.name).join(' '));
 }
 function renderCues() {
   const box = $('#cuebox'); if (!box) return;
@@ -827,7 +859,7 @@ function drawWave() {
   W.phr.forEach((p, i) => { const end = (W.phr[i + 1] || {t:dur}).t; g.fillStyle = PHR_COLOR(p.name); g.fillRect(x(p.t), h - strip, Math.max(1, x(end) - x(p.t) - 1), strip); });
   // cues: rekordbox's existing ones (solid), or suggested A-D when the track has none (dashed)
   for (const c of cueMarks()) {
-    const cx = Math.round(x(c.t)); const col = c.kind === 'memory' ? '#8A8F99' : c.kind === 'hot' ? '#3CCB5A' : (c.name === 'B' || c.name === 'D' ? '#FF9A2E' : '#2DD4D9');
+    const cx = Math.round(x(c.t)); const col = c.kind === 'memory' ? '#8A8F99' : c.kind === 'hot' ? (c.pending ? '#ECEDEF' : '#3CCB5A') : (c.name === 'B' || c.name === 'D' ? '#FF9A2E' : '#2DD4D9');
     g.fillStyle = col;
     if (c.kind === 'suggest') { for (let y = 14; y < wh; y += 5) g.fillRect(cx, y, 1.5, 3); }
     else g.fillRect(cx, c.kind === 'memory' ? 0 : 14, 1.5, c.kind === 'memory' ? 6 : wh - 14);
@@ -846,7 +878,7 @@ wb.addEventListener('mousemove', (e) => {
   const tip = $('#wtip'); tip.style.display = 'block'; tip.style.left = hoverX + 'px';
   const bar = W.down.length ? W.down.filter((d) => d <= t).length : 0;
   const durNow = waveDur() || W.dur; const near = cueMarks().find((c) => c.kind !== 'memory' && Math.abs(c.t / durNow * r.width - hoverX) < 7);
-  tip.textContent = near ? (near.kind === 'suggest' ? 'Suggested ' : 'Hot cue ') + near.name + ' · ' + fmtTime(near.t) + (near.bar ? ' · bar ' + near.bar : '') + (near.what && near.kind === 'suggest' ? ' · ' + near.what : '')
+  tip.textContent = near ? (near.kind === 'suggest' ? 'Suggested ' : 'Hot cue ') + near.name + ' · ' + fmtTime(near.t) + (near.bar ? ' · bar ' + near.bar : '') + (near.what && near.kind !== 'memory' ? ' · ' + near.what : '')
                          : fmtTime(t) + (bar ? ' · bar ' + bar : '') + (ph ? ' · ' + ph.name : ''); drawWave();
 });
 wb.addEventListener('mouseleave', () => { hoverX = null; $('#wtip').style.display = 'none'; drawWave(); });
@@ -854,6 +886,23 @@ wb.addEventListener('click', (e) => {
   if (!waveId) return; const r = wb.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * (waveDur() || (W && W.dur) || 0);
   if (waveId !== playingId) playTrack(waveId, t); else { audio.currentTime = t; if (audio.paused) audio.play(); }
 });
+wb.addEventListener('contextmenu', (e) => {
+  if (!waveId || !W || W.error) return; e.preventDefault(); closeCueMenu();
+  const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur, at = snapBeat((e.clientX - r.left) / r.width * dur);
+  const marks = cueMarks(), near = marks.find((c) => c.kind === 'hot' && Math.abs(c.t / dur * r.width - (e.clientX - r.left)) < 8);
+  const t = byId.get(waveId), hot = (t && t.hot) || {};
+  let h = `<div class="help" style="padding:4px 8px">${fmtTime(at)} (on the beat)</div>`;
+  for (const n of ['A', 'B', 'C', 'D']) h += `<button class="gopt" data-set="${n}"><span class="cuechip">${n}</span><span class="gn">${hot[n] != null ? 'Move cue ' + n + ' here' : 'Set cue ' + n + ' here'}</span><span class="gc">${esc(keyLabel('setcue' + n))}</span></button>`;
+  if (near) h += `<button class="gopt" data-del="${near.name}"><span class="cuechip off">${near.name}</span><span class="gn">Remove cue ${near.name}</span></button>`;
+  if (marks.some((m) => m.kind === 'suggest')) h += `<button class="gopt" data-sugg="1"><span class="cuechip sug">✦</span><span class="gn">Add suggested A–D</span></button>`;
+  const m = document.createElement('div'); m.id = 'cuemenu'; m.innerHTML = h; document.body.appendChild(m);
+  const w = 230, hgt = m.offsetHeight; m.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px'; m.style.top = Math.max(8, e.clientY - hgt - 6) + 'px';
+  m.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; closeCueMenu();
+    if (b.dataset.set) setCue(b.dataset.set, at); else if (b.dataset.del) setCue(b.dataset.del, null); else if (b.dataset.sugg) addSuggested(); });
+});
+const closeCueMenu = () => { const m = $('#cuemenu'); if (m) m.remove(); };
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('#cuemenu')) closeCueMenu(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#cuemenu')) { e.stopPropagation(); closeCueMenu(); } }, true);
 (function tick() { if (!audio.paused && waveId === playingId) drawWave(); requestAnimationFrame(tick); })();
 window.addEventListener('resize', drawWave);
 const icon = (play) => $('#playicon').innerHTML = play ? '<path d="M6 4l14 8-14 8z"/>' : '<rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/>';
@@ -929,7 +978,9 @@ act('fwd16', 'Playback', 'Jump 16 bars forward', ['→'], () => jumpBars(16));
 act('back16', 'Playback', 'Jump 16 bars back', ['←'], () => jumpBars(-16));
 act('shuffle', 'Playback', 'Shuffle on / off', ['X'], () => $('#shufbtn').click());
 act('auto', 'Playback', 'Auto-play on / off', ['L'], () => $('#autobtn').click());
-for (const n of ['A','B','C','D']) act('cue' + n, 'Playback', 'Jump to cue ' + n, [], () => jumpCue(n));
+for (const n of ['A','B','C','D']) act('cue' + n, 'Cues', 'Jump to cue ' + n, [], () => jumpCue(n));
+for (const n of ['A','B','C','D']) act('setcue' + n, 'Cues', 'Set cue ' + n + ' at the playhead', ['Opt+' + n], () => cueAtPlayhead(n));
+act('suggestcues', 'Cues', 'Add suggested cues A–D', [], addSuggested);
 act('down', 'Navigate', 'Next row', ['J', '↓'], () => moveCursor(1));
 act('up', 'Navigate', 'Previous row', ['K', '↑'], () => moveCursor(-1));
 act('search', 'Navigate', 'Search', ['/'], () => $('#q').focus());
@@ -945,6 +996,7 @@ act('stars0', 'Mood & stars', 'Clear stars', ['Shift+0'], () => setStars(0));
 ['A','S','D'].forEach((k, i) => act('recent' + (i + 1), 'Playlists', 'Recent playlist ' + (i + 1), [k], () => {
   const id = recentPl()[i]; if (id) togglePl(id); else toast('No recent playlist ' + (i + 1)); }));
 act('picker', 'Playlists', 'Any playlist (search / create)', ['P'], openPicker);
+act('googlegenre', 'Tagging', 'Google the genre', [], googleGenre);
 act('note', 'Tagging', 'Comment note', ['C'], () => { const n = $('#note'); if (n) n.focus(); });
 
 const CUSTOM_TYPES = {
@@ -1007,7 +1059,7 @@ function openSettings() {
       h += `<button class="btn primary" id="dsave">Choose key…</button><button class="btn" id="dcancel">Cancel</button></div>`;
     } else h += '<button class="btn" id="newsc" style="margin-top:8px">+ New shortcut</button>';
     h += '</div>';
-    for (const g of ['Playback', 'Navigate', 'Mood & stars', 'Playlists', 'Tagging']) {
+    for (const g of ['Playback', 'Cues', 'Navigate', 'Mood & stars', 'Playlists', 'Tagging']) {
       h += `<div class="sec"><div class="navh" style="padding:0 0 6px">${g}</div>`;
       for (const a of ACTIONS.filter((x) => x.group === g)) {
         const changed = (L.settings.keys || {})[a.id] !== undefined;
@@ -1099,8 +1151,8 @@ async function openSync() {
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
   let pv; try { pv = await api('/api/sync/preview'); } catch (e) { m.querySelector('.help').textContent = 'Error: ' + e.message; return; }
   const choices = {};
-  const fmt = (f, v) => f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
-  const fname = (c) => ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
+  const fmt = (f, v) => f.startsWith('cue:') ? (v == null ? 'none' : fmtTime(v)) : f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
+  const fname = (c) => c.field.startsWith('cue:') ? 'Cue ' + c.field.slice(4) : ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
   const dot = (c) => c.field === 'color' && moodOf(c.to) ? `<span class="sw" style="background:${moodOf(c.to).hex}"></span>` : '';
   const draw = () => {
     const n = (f) => pv.changes.filter((c) => f(c.field)).length;
@@ -1110,7 +1162,7 @@ async function openSync() {
     h += `<div class="sec" style="display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
       <div><span class="dot" style="background:${rbOpen ? '#FF9A2E' : '#3CCB5A'}"></span><b>${rbOpen ? 'rekordbox is open' : 'rekordbox is closed'}</b><div class="help">${rbOpen ? 'Quit rekordbox, then check again' : 'Safe to write'}</div></div>
       <div><span class="dot" style="background:#3CCB5A"></span><b>Backup first</b><div class="help">master.db copy in ~/Music/rb_backups, last 10 kept</div></div></div>`;
-    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div><div><b>${n((f) => ['title', 'artist', 'genre'].includes(f))}</b>titles / artists / genres</div></div></div>`;
+    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div><div><b>${n((f) => ['title', 'artist', 'genre'].includes(f))}</b>titles / artists / genres</div><div><b>${n((f) => f.startsWith('cue:'))}</b>cues</div></div></div>`;
     if (pv.conflicts.length) {
       h += `<div class="sec"><div class="navh" style="padding:0 0 8px;color:var(--warn)">Changed in both places: pick one</div>`;
       for (const c of pv.conflicts) { const ch = choices[c.key] || 'app';

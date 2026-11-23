@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.11.0 (Nov 23, 2026)
+- Set hot cues anywhere: right-click the waveform → Set / Move cue A–D here, or Remove. Or ⌥A–⌥D at the playhead. Snaps to the nearest beat. Pending until Sync, then written into rekordbox (moves an existing cue in place; new ones copy the format of a cue rekordbox made). Undo works.
+- Suggested A–D only show when the track has no hot cues in rekordbox and you haven't set any. Right-click → "Add suggested A–D" to take them.
+- Cues group in Settings (set / jump / add suggested).
+- 🔍 button in the track info: Googles "title artist genre" (drops "(Original Mix)" style suffixes).
+
 ## 1.10.1 (Nov 23, 2026)
 - Tighter tag panel: removed playlist suggestions, the "comment written to rekordbox" preview, and the Cues section (cues still show on the waveform).
 

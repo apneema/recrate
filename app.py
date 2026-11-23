@@ -14,6 +14,7 @@ import shutil
 import sys
 import threading
 import time
+import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -118,16 +119,86 @@ def read_library():
             t = tracks.get(str(cid))
             if t is not None:
                 t["pl"].append(str(pid))
-        for cid, kind, ms in q("""SELECT ContentID, Kind, InMsec FROM djmdCue
-                                  WHERE IFNULL(rb_local_deleted, 0) = 0"""):
+        cue_rows = q("""SELECT ContentID, Kind, InMsec FROM djmdCue WHERE IFNULL(rb_local_deleted, 0) = 0""")
+        set_hot_kinds({int(k or 0) for _, k, _ in cue_rows})
+        for cid, kind, ms in cue_rows:
             t = tracks.get(str(cid))
             if t is not None:
-                t.setdefault("_cues", []).append({"kind": int(kind or 0), "t": round((ms or 0) / 1000, 3)})
+                k, sec = int(kind or 0), round((ms or 0) / 1000, 3)
+                t.setdefault("_cues", []).append({"kind": k, "t": sec, "name": LETTER_OF_KIND.get(k, "")})
+                if k in LETTER_OF_KIND:
+                    t.setdefault("_hot", {}).setdefault(LETTER_OF_KIND[k], sec)
         global SHARE_DIR
         SHARE_DIR = db_dir(db) / "share"
         return tracks, playlists
     finally:
         db.close()
+
+
+# Hot cue letters. rekordbox 6 numbers hot cues A, B, C, D... as Kind 1, 2, 3, 5... (it skips 4).
+# If your library does use Kind 4, it's plain 1-8 instead.
+LETTERS = "ABCDEFGH"
+LETTER_OF_KIND, KIND_OF_LETTER = {}, {}
+
+
+def set_hot_kinds(seen):
+    kinds = list(range(1, 9)) if 4 in seen else [1, 2, 3, 5, 6, 7, 8, 9]
+    LETTER_OF_KIND.clear(); KIND_OF_LETTER.clear()
+    for letter, k in zip(LETTERS, kinds):
+        LETTER_OF_KIND[k], KIND_OF_LETTER[letter] = letter, k
+
+
+set_hot_kinds(set())
+
+
+def field_val(t, f):
+    """A track's value for an editable field, as rekordbox has it."""
+    if f.startswith("pl:"):
+        return f[3:] in t["pl"]
+    if f.startswith("cue:"):
+        return t.get("_hot", {}).get(f[4:])
+    return t[f]
+
+
+CUE_SKIP = {"ID", "ContentID", "ContentUUID", "UUID", "InMsec", "InFrame", "InMpegFrame", "InMpegAbs",
+            "CueMicrosec", "InPointSeekInfo", "Kind", "usn", "rb_local_usn", "created_at", "updated_at"}
+
+
+def cue_format(db):
+    """Copy the format of a plain hot cue rekordbox made itself (same approach tools/rbcues.py proved)."""
+    from pyrekordbox.masterdb import models as M
+    plain = [c for c in db.query(M.DjmdCue).filter(M.DjmdCue.Kind > 0)
+             if not getattr(c, "rb_local_deleted", 0) and (c.OutMsec or -1) in (-1, None) and (c.InMsec or 0) > 1000]
+    ratio = lambda f, default: sorted((getattr(c, f) or 0) / c.InMsec for c in plain)[len(plain) // 2] if plain else default
+    cols = [c.name for c in M.DjmdCue.__table__.columns]
+    tpl = {k: getattr(plain[0], k) for k in cols} if plain else {"OutMsec": -1, "OutFrame": 0, "OutMpegFrame": 0,
+                                                                 "OutMpegAbs": 0, "Color": -1, "ColorTableIndex": None,
+                                                                 "ActiveLoop": 0, "BeatLoopSize": 0}
+    return {"M": M, "cols": cols, "tpl": tpl, "frame": ratio("InFrame", 0.15), "micro": ratio("CueMicrosec", 1000.0)}
+
+
+def write_cue(db, fmt, content, letter, sec):
+    """Set hot cue `letter` to `sec` seconds (None removes it)."""
+    M, kind = fmt["M"], KIND_OF_LETTER[letter]
+    rows = [c for c in db.query(M.DjmdCue).filter(M.DjmdCue.ContentID == str(content.ID), M.DjmdCue.Kind == kind)
+            if not getattr(c, "rb_local_deleted", 0)]
+    if sec is None:
+        for c in rows:
+            db.delete(c)
+        return
+    ms = int(round(sec * 1000))
+    timing = dict(InMsec=ms, InFrame=int(round(ms * fmt["frame"])), CueMicrosec=int(round(ms * fmt["micro"])),
+                  InMpegFrame=0, InMpegAbs=0, InPointSeekInfo="")
+    if rows:
+        for k, v in timing.items():
+            setattr(rows[0], k, v)
+        for extra in rows[1:]:
+            db.delete(extra)
+        return
+    fields = {k: v for k, v in fmt["tpl"].items() if k not in CUE_SKIP}
+    fields.update(timing, ID=str(db.generate_unused_id(M.DjmdCue)), ContentID=str(content.ID),
+                  ContentUUID=content.UUID, UUID=str(uuid.uuid4()), Kind=kind, Comment="")
+    db.add(M.DjmdCue(**{k: v for k, v in fields.items() if k in fmt["cols"]}))
 
 
 def backup_db():
@@ -165,6 +236,7 @@ def write_to_rekordbox(changes, new_playlists):
     try:
         _, mood_to_id = color_maps(db.session.execute(text("SELECT ID, Commnt FROM djmdColor")).fetchall())
         created = {}
+        fmt = cue_format(db) if any(c["field"].startswith("cue:") for c in changes) else None
         used = {c["field"][3:] for c in changes if c["field"].startswith("pl:")}
         for tmp, name in new_playlists.items():
             if tmp in used:
@@ -184,6 +256,8 @@ def write_to_rekordbox(changes, new_playlists):
                 c.ArtistID = named(db, "artist", v)
             elif f == "genre":
                 c.GenreID = named(db, "genre", v)
+            elif f.startswith("cue:"):
+                write_cue(db, fmt, c, f[4:], v)
             elif f.startswith("pl:"):
                 pid = created.get(f[3:], f[3:])
                 song = db.get_playlist_songs(PlaylistID=pid, ContentID=c.ID).first()
@@ -410,14 +484,13 @@ class State:
         t = self.tracks.get(tid)
         if t is None:
             return None
-        if field.startswith("pl:"):
-            return field[3:] in t["pl"]
-        return t[field]
+        return field_val(t, field)
 
     def view(self, tid):
         """A track as the app shows it: rekordbox values with your pending edits on top."""
         t = {k: v for k, v in self.tracks[tid].items() if not k.startswith("_")}
         t["pl"] = list(t["pl"])
+        t["hot"] = dict(self.tracks[tid].get("_hot", {}))
         p = self.pending["tracks"].get(tid, {})
         for f, e in p.items():
             if f.startswith("pl:"):
@@ -426,6 +499,8 @@ class State:
                     t["pl"].append(pid)
                 if not e["value"] and pid in t["pl"]:
                     t["pl"].remove(pid)
+            elif f.startswith("cue:"):
+                t["hot"][f[4:]] = e["value"]
             else:
                 t[f] = e["value"]
         t["pending"] = sorted(p.keys())
@@ -443,7 +518,8 @@ class State:
         changed = set()
         for e in edits:
             tid, f, v = str(e["id"]), e["field"], e["value"]
-            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre") or f.startswith("pl:")):
+            cue = re.fullmatch(r"cue:[A-H]", f)
+            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre") or f.startswith("pl:") or cue):
                 continue
             if f == "color":
                 v = int(v or 0)
@@ -451,6 +527,8 @@ class State:
                 v = max(0, min(5, int(v or 0)))
             elif f == "comment":
                 v = str(v or "")
+            elif cue:
+                v = None if v is None else max(0.0, round(float(v), 3))
             elif f in ("title", "artist", "genre"):
                 v = " ".join(str(v or "").split())[:300]
                 if f == "title" and not v:
@@ -485,7 +563,7 @@ class State:
             if ft is None:
                 continue
             for f, e in fields.items():
-                now = (f[3:] in ft["pl"]) if f.startswith("pl:") else ft[f]
+                now = field_val(ft, f)
                 row = {"key": f"{tid}|{f}", "id": tid, "field": f, "title": ft["title"], "artist": ft["artist"],
                        "from": e["base"], "to": e["value"], "rekordbox": now,
                        "playlist": pl_names.get(f[3:], "") if f.startswith("pl:") else ""}
@@ -511,7 +589,7 @@ class State:
                                self.pending["new_playlists"])
             by_track = {}
             for c in todo:
-                if not c["field"].startswith("pl:"):
+                if not c["field"].startswith(("pl:", "cue:")):
                     by_track.setdefault(c["id"], set()).add(c["field"])
             for tid, fields in by_track.items():
                 v = self.view(tid)
