@@ -42,7 +42,8 @@ Without the app: `python3.13 app.py`, then open http://localhost:8765.
 ## Roll back
 
 ```
-git checkout v1.2.0      # any earlier version
+git log --oneline        # each version is one commit, named "DJ Library 1.x.x: …"
+git checkout <id>        # run that version
 git checkout main        # back to the latest
 ```
 
