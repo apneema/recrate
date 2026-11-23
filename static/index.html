@@ -118,7 +118,25 @@ button.navh:hover{color:var(--text2)}
 .toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--text);color:#0E0F12;padding:8px 14px;border-radius:8px;font-weight:500;z-index:20}
 .help{color:var(--faint);font-size:12px;line-height:1.7}
 @media (max-width:1100px){.body{grid-template-columns:200px 1fr 320px}}
-@media (max-width:860px){.body{grid-template-columns:1fr}nav,aside{display:none}}
+/* compact: listen while doing something else. 3 tracks on top, tagging fills the rest */
+@media (max-width:860px){
+  .body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  nav{display:none}
+  main{height:calc(32px + 3 * 44px + 41px);border-bottom:1px solid var(--line)}
+  .toolbar{padding:8px 12px}.toolbar h1{font-size:15px}
+  .cols,.row{grid-template-columns:6px minmax(0,1fr) 40px 32px 76px;gap:0 10px;padding:0 12px}
+  .btn{white-space:nowrap}
+  .cols>:nth-child(3),.row>:nth-child(3),.cols>:nth-child(n+7),.row>:nth-child(n+7){display:none}
+  aside{border-left:0;padding:14px 12px;gap:16px}
+  .mood{height:44px}.choice{height:44px}.moodtxt{min-height:0}
+  header{gap:10px;padding:8px 12px}.brand span,.brand{font-size:0}.brand svg{width:18px;height:18px}
+  .search{flex:1 1 60px;min-width:0}.search input{min-width:0;width:100%}header>*{min-width:0}
+  .status{gap:6px;font-size:0}.status #rbstat,.status>span{display:none}.status .btn{font-size:13px;padding:0 10px}
+  #reload{display:none}
+  .player{gap:8px;padding:8px 10px;flex-wrap:wrap}
+  .np{min-width:0;flex:1}.wavebox{order:9;flex:1 1 100%;height:48px;min-width:0}
+  #back16,#fwd16,.time{display:none}
+}
 </style>
 </head>
 <body>
@@ -475,7 +493,6 @@ function renderPanel() {
   for (const n of [1, 3, 5]) { const s = state(ts, (t) => t.stars === n);
     h += `<button class="choice ${s}" data-stars="${n}" aria-pressed="${s === 'on'}"><span class="s">${'★'.repeat(n)}</span><span class="d">${STAR_DESC[n]}</span></button>`; }
   h += `</div></div>`;
-  if (one) h += `<div><div class="lab"><b>Cues</b><span>click a cue to play from it</span></div><div id="cuebox" style="margin-top:8px"></div></div>`;
   const quick = L.settings.quick.filter((id) => L.playlists.some((p) => p.id === id));
   h += `<div><div class="lab"><b>Playlists</b><span>Q W E R T · A S D recent · P any</span></div><div class="qlist">`;
   const recent = recentPl();
@@ -511,6 +528,7 @@ function renderPanel() {
     h += `<div class="preview"><small>Comment (written to rekordbox + file on sync)</small>${esc(one.comment) || '—'}</div>`;
   }
   h += `</div>`;
+  if (one) h += `<div><div class="lab"><b>Cues</b><span>click a cue to play from it</span></div><div id="cuebox" style="margin-top:8px"></div></div>`;
   P.innerHTML = h;
   renderCues();
 }
@@ -577,11 +595,13 @@ function openPicker() {
   let hl = 0, items = [];
   const draw = () => {
     const q = $('#pq').value.trim().toLowerCase(); const ts = sel();
-    items = realPl().filter((p) => p.name.toLowerCase().includes(q)).slice(0, 60);
+    const rec = q ? [] : (L.settings.recent || []).map((id) => realPl().find((p) => p.id === id)).filter(Boolean).slice(0, 2);
+    items = [...rec.map((p) => ({...p, recent:true})), ...realPl().filter((p) => p.name.toLowerCase().includes(q) && !rec.includes(p))].slice(0, 62);
     if (q && !realPl().some((p) => p.name.toLowerCase() === q)) items.push({id:null, name:$('#pq').value.trim()});
     hl = Math.min(hl, items.length - 1);
-    $('#pl').innerHTML = items.map((p, i) => p.id ? `<button class="pick${i === hl ? ' hl' : ''}" data-i="${i}">${esc(p.name)}<span class="in">${ts.every((t) => t.pl.includes(p.id)) ? 'Added' : ''}</span></button>`
-                                               : `<button class="pick${i === hl ? ' hl' : ''}" data-i="${i}">+ Create “${esc(p.name)}”</button>`).join('');
+    const head = (i) => !items.some((p) => p.recent) ? '' : i === 0 ? '<div class="help" style="padding:2px 10px">Recently added to</div>' : (items[i - 1].recent && !items[i].recent) ? '<div class="help" style="padding:8px 10px 2px">All playlists</div>' : '';
+    $('#pl').innerHTML = items.map((p, i) => head(i) + (p.id ? `<button class="pick${i === hl ? ' hl' : ''}" data-i="${i}">${esc(p.name)}<span class="in">${ts.every((t) => t.pl.includes(p.id)) ? 'Added' : ''}</span></button>`
+                                               : `<button class="pick${i === hl ? ' hl' : ''}" data-i="${i}">+ Create “${esc(p.name)}”</button>`)).join('');
   };
   const act = async (i, remove) => {
     const p = items[i]; if (!p) return;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 (Nov 23, 2026)
+- Compact view: make the window narrow (under ~860px) and the list shrinks to 3 tracks on top, with tagging filling the rest. Made for listening while doing something else.
+- Tag panel order is now Mood, Energy, Playlists, Comment, Cues.
+- The playlist picker (P) lists the 2 playlists you added to most recently at the top.
+
 ## 1.6.0 (Nov 23, 2026)
 - Settings (⚙ in the top bar): change any keyboard shortcut, give an action several keys, or remove one. A key does one thing, so taking a key moves it from whatever had it. Reset one or all.
 - Your own shortcuts: add/remove a specific playlist, toggle a comment word, set mood + stars in one press, jump to cue A–D.
