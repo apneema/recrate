@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0 (Nov 23, 2026)
+- Cue buttons A B C D in the player, above the 16-bar buttons. Set: shows the time (green = in rekordbox, white = not synced yet); click plays from it, × (on hover) removes it. Empty: greyed out; click sets it at the playhead (snapped to the beat).
+- Auto-play button is labelled "Auto-play" with a clearer icon.
+- Comment words: words that are exactly one of your genre names are no longer suggested, and 320kbps is hidden (your comments keep them). New "Comment words" section in Settings: turn the Top / Genre / Recent rows on or off, genre-name hiding on or off (shows what it's catching), and your own hidden-words list.
+
 ## 1.12.0 (Nov 23, 2026)
 - Comment words in rows: Top (your most used), Genre (most used on this genre; an obscure genre borrows from the closest one by name), Recent (words you added last). Each row is one line, as many words as fit, no repeats. Words already on the track that aren't shown get a Track row.
 - Playlists 2 x 2: last 2 playlists you used (A S), then 2 best guesses from genre, mood and stars (F V; hover for why). "Any playlist" (P) moved to the section header.
