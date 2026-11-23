@@ -717,6 +717,11 @@ class Handler(BaseHTTPRequestHandler):
                     if "custom" in b and isinstance(b["custom"], list):
                         S.settings["custom"] = [{k: ([str(x) for x in v][:4] if k == "keys" else v if isinstance(v, (int, float)) else str(v))
                                                  for k, v in c.items()} for c in b["custom"] if isinstance(c, dict)][:100]
+                    if "words" in b and isinstance(b["words"], dict):
+                        w = b["words"]
+                        S.settings["words"] = {"hidden": [str(x)[:60] for x in w.get("hidden", []) if str(x).strip()][:200],
+                                               "hideGenres": bool(w.get("hideGenres", True)),
+                                               "rows": {k: bool((w.get("rows") or {}).get(k, True)) for k in ("top", "genre", "recent")}}
                     if "recentWords" in b and isinstance(b["recentWords"], list):
                         S.settings["recentWords"] = [str(x)[:60] for x in b["recentWords"]][:12]
                     if "collapsed" in b:
