@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0 (Nov 23, 2026)
+- Genre filter next to the list title (with counts). Works on top of any view: Collection, a playlist, a mood, a search.
+- Edit title, artist and genre: double-click them in the tag panel. Genre picks from your existing genres first; "+ New genre" only if you type one that doesn't exist. Undo (⌘Z) works.
+- Sync writes them into rekordbox (reusing existing artists and genres, matching regardless of capitals) and into the MP3 tags (TIT2, TPE1, TCON).
+
 ## 1.7.1 (Nov 23, 2026)
 - Compact view: ☰ (or G) slides the sidebar out over the list. Picking a playlist, Esc, or clicking outside closes it.
 - Fix: the list title no longer shows the shortcut letter ("QThe Vault").

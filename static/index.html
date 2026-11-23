@@ -46,7 +46,12 @@ nav{border-right:1px solid var(--line);background:var(--panel);overflow:auto;pad
 main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .toolbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line)}
 .toolbar h1{margin:0;font-size:17px;font-weight:600}
-.toolbar .count{margin-left:auto;color:var(--muted);font-size:13px}
+.toolbar .count{margin-left:auto;color:var(--muted);font-size:13px;white-space:nowrap}
+#genresel{height:28px;max-width:220px;min-width:0;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 6px;font-size:13px}
+#genresel.on{border-color:var(--text)}
+.meta{cursor:text;border-radius:4px;margin-left:-4px;padding:0 4px}.meta:hover{background:var(--field)}
+.meta.none{color:var(--faint);font-style:italic}
+.metain{width:100%;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--text);border-radius:4px;padding:0 4px;margin-left:-5px}
 .cols,.row{display:grid;grid-template-columns:6px minmax(200px,2.2fr) minmax(130px,1.3fr) 56px 46px 74px minmax(110px,1fr) minmax(150px,1.5fr);gap:0 12px;align-items:center;padding:0 16px}
 .cols{height:32px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--line)}
 .cols button{border:0;background:transparent;padding:0;text-align:left;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
@@ -105,7 +110,7 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .dlg .ft{padding:14px 22px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .chg{display:grid;grid-template-columns:minmax(0,1.6fr) 90px minmax(0,1.6fr);gap:10px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:13px;align-items:center}
 .chg .from{color:var(--faint);text-decoration:line-through}
-.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px}
 .sum div{background:var(--field);border-radius:10px;padding:10px 12px}.sum b{font:600 22px "JetBrains Mono",ui-monospace,Menlo,monospace;display:block}
 .conf{border:1px solid #5A3A14;background:#1E1912;border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
 .picker input{width:100%;height:40px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);padding:0 12px}
@@ -124,7 +129,7 @@ button.navh:hover{color:var(--text2)}
   .body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   nav{display:none}
   main{height:calc(32px + 3 * 44px + 41px);border-bottom:1px solid var(--line)}
-  .toolbar{padding:8px 12px}.toolbar h1{font-size:15px}
+  .toolbar{padding:0 12px;height:41px;box-sizing:border-box}.toolbar h1{font-size:15px;white-space:nowrap}#genresel{max-width:150px}
   .cols,.row{grid-template-columns:6px minmax(0,1fr) 40px 32px 76px;gap:0 10px;padding:0 12px}
   .btn{white-space:nowrap}
   .cols>:nth-child(3),.row>:nth-child(3),.cols>:nth-child(n+7),.row>:nth-child(n+7){display:none}
@@ -162,7 +167,7 @@ button.navh:hover{color:var(--text2)}
   <div class="body">
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
-      <div class="toolbar"><h1 id="viewname">Collection</h1><span class="count" id="count"></span></div>
+      <div class="toolbar"><h1 id="viewname">Collection</h1><select id="genresel" aria-label="Filter by genre"><option value="">All genres</option></select><span class="count" id="count"></span></div>
       <div class="cols" role="row">
         <span></span>
         <button data-sort="title">Track</button><button data-sort="genre">Genre</button><button data-sort="bpm">BPM</button><button data-sort="key">Key</button><button data-sort="stars">Stars</button><span>Playlists</span><button data-sort="comment">Comment</button>
@@ -240,7 +245,7 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; renderRows(); renderPanel(); }
+function applyTracks(ts) { for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -287,7 +292,19 @@ function fmtTime(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s /
 let toastT; function toast(msg, ms) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent = msg; el.style.maxWidth = '640px'; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), ms || 1400); }
 
 // ---------------------------------------------------------------- filtering + table
+let genreF = null;   // null = all genres, '' = no genre
+const allGenres = () => { const c = new Map(); for (const t of L.tracks) c.set(t.genre || '', (c.get(t.genre || '') || 0) + 1); return c; };
+function fillGenres() {
+  const g = allGenres(), el = $('#genresel');
+  const names = [...g.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, undefined, {sensitivity:'base'}));
+  if (genreF !== null && !g.has(genreF)) genreF = null;
+  el.innerHTML = '<option value="__all">All genres</option>' + (g.get('') ? `<option value="__none">No genre (${g.get('')})</option>` : '')
+    + names.map((n) => `<option value="${esc(n)}">${esc(n)} (${g.get(n)})</option>`).join('');
+  el.value = genreF === null ? '__all' : genreF === '' ? '__none' : genreF; el.classList.toggle('on', genreF !== null);
+}
+$('#genresel').addEventListener('change', (e) => { const v = e.target.value; genreF = v === '__all' ? null : v === '__none' ? '' : v; e.target.blur(); fillGenres(); refilter(); });
 function refilter() {
+  fillGenres();
   const q = $('#q').value.trim().toLowerCase();
   let ts = L.tracks;
   if (filter.kind === 'untagged') ts = ts.filter((t) => !t.color || !t.stars);
@@ -295,6 +312,7 @@ function refilter() {
   else if (filter.kind === 'stars') ts = ts.filter((t) => t.stars === filter.value);
   else if (filter.kind === 'pl') ts = ts.filter((t) => t.pl.includes(filter.value));
   else if (filter.kind === 'pending') ts = ts.filter((t) => t.pending.length);
+  if (genreF !== null) ts = ts.filter((t) => (t.genre || '') === genreF);
   if (q) ts = ts.filter((t) => (t.title + ' ' + t.artist + ' ' + t.label + ' ' + t.comment + ' ' + t.genre).toLowerCase().includes(q));
   if (sortBy.key) {
     const k = sortBy.key, d = sortBy.dir;
@@ -490,7 +508,8 @@ function renderPanel() {
   const one = ts.length === 1 ? ts[0] : null;
   const cm = one ? moodOf(one.color) : null;
   let h = `<div><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
-  h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${esc(one.title)}</div><div style="color:var(--muted)">${esc(one.artist)}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${esc([one.genre, one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).join(' · '))}</div>`
+  const meta = (f, v, empty) => `<span class="meta${v ? '' : ' none'}" data-meta="${f}" title="Double-click to edit">${esc(v || empty)}</span>`;
+  h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}</div>`
            : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div>`;
   h += '</div>';
   h += `<div><div class="lab"><b>Mood</b><span>1–8 · 0 clears</span></div><div class="moods">`;
@@ -539,6 +558,47 @@ function renderPanel() {
   if (one) h += `<div><div class="lab"><b>Cues</b><span>click a cue to play from it</span></div><div id="cuebox" style="margin-top:8px"></div></div>`;
   P.innerHTML = h;
   renderCues();
+}
+$('#panel').addEventListener('dblclick', (e) => {
+  const el = e.target.closest('[data-meta]'); const t = sel()[0]; if (!el || !t || sel().length !== 1) return;
+  const f = el.dataset.meta;
+  if (f === 'genre') return openGenrePicker(t);
+  const inp = document.createElement('input'); inp.className = 'metain'; inp.value = t[f]; inp.setAttribute('aria-label', f === 'title' ? 'Title' : 'Artist');
+  el.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = (save) => { if (done) return; done = true; const v = inp.value.trim().replace(/\s+/g, ' ');
+    if (save && v !== t[f] && (v || f !== 'title')) edit([{id:t.id, field:f, value:v}], (f === 'title' ? 'Title: ' : 'Artist: ') + v); else renderPanel(); };
+  inp.addEventListener('keydown', (k) => { if (k.key === 'Enter') { k.preventDefault(); finish(true); } else if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+});
+function openGenrePicker(t) {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="dlg picker" role="dialog" aria-label="Genre" style="max-width:460px"><div class="hd"><h2>Genre</h2><div class="help">${esc(t.title)} · Enter picks · Esc closes</div></div><div class="sec"><input id="gq" placeholder="Search your genres…" aria-label="Genre"><div id="gl" style="margin-top:8px;max-height:50vh;overflow:auto"></div></div></div>`;
+  document.body.appendChild(m);
+  const counts = allGenres(); const names = [...counts.keys()].filter(Boolean).sort((a, b) => counts.get(b) - counts.get(a) || a.localeCompare(b));
+  let hl = 0, items = [];
+  const draw = () => {
+    const raw = $('#gq').value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase();
+    items = names.filter((n) => n.toLowerCase().includes(q)).map((n) => ({name:n}));
+    if (raw && !names.some((n) => n.toLowerCase() === q)) items.push({name:raw, create:true});
+    if (t.genre && !raw) items.push({name:'', clear:true});
+    hl = Math.max(0, Math.min(hl, items.length - 1));
+    $('#gl').innerHTML = items.map((g, i) => `<button class="pick${i === hl ? ' hl' : ''}" data-i="${i}">${g.create ? '+ New genre “' + esc(g.name) + '”' : g.clear ? '<span style="color:var(--muted)">Clear genre</span>' : esc(g.name) + '<span class="in">' + (g.name === t.genre ? 'Current' : counts.get(g.name)) + '</span>'}</button>`).join('') || '<div class="help">No genres yet. Type one to create it.</div>';
+  };
+  const pick = (i) => { const g = items[i]; if (!g) return; close(); if (g.name !== t.genre) edit([{id:t.id, field:'genre', value:g.name}], g.name ? 'Genre: ' + g.name : 'Genre cleared'); };
+  const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
+  const key = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); hl = Math.min(items.length - 1, hl + 1); draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); hl = Math.max(0, hl - 1); draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(hl); }
+    e.stopPropagation();
+  };
+  document.addEventListener('keydown', key, true);
+  $('#gq').addEventListener('input', () => { hl = 0; draw(); });
+  $('#gl').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) pick(+b.dataset.i); });
+  m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  draw(); $('#gq').focus();
 }
 $('#panel').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -990,7 +1050,7 @@ async function openSync() {
   let pv; try { pv = await api('/api/sync/preview'); } catch (e) { m.querySelector('.help').textContent = 'Error: ' + e.message; return; }
   const choices = {};
   const fmt = (f, v) => f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
-  const fname = (c) => c.field === 'color' ? 'Mood' : c.field === 'stars' ? 'Stars' : c.field === 'comment' ? 'Comment' : 'Playlist';
+  const fname = (c) => ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
   const dot = (c) => c.field === 'color' && moodOf(c.to) ? `<span class="sw" style="background:${moodOf(c.to).hex}"></span>` : '';
   const draw = () => {
     const n = (f) => pv.changes.filter((c) => f(c.field)).length;
@@ -1000,7 +1060,7 @@ async function openSync() {
     h += `<div class="sec" style="display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
       <div><span class="dot" style="background:${rbOpen ? '#FF9A2E' : '#3CCB5A'}"></span><b>${rbOpen ? 'rekordbox is open' : 'rekordbox is closed'}</b><div class="help">${rbOpen ? 'Quit rekordbox, then check again' : 'Safe to write'}</div></div>
       <div><span class="dot" style="background:#3CCB5A"></span><b>Backup first</b><div class="help">master.db copy in ~/Music/rb_backups, last 10 kept</div></div></div>`;
-    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div></div></div>`;
+    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div><div><b>${n((f) => ['title', 'artist', 'genre'].includes(f))}</b>titles / artists / genres</div></div></div>`;
     if (pv.conflicts.length) {
       h += `<div class="sec"><div class="navh" style="padding:0 0 8px;color:var(--warn)">Changed in both places: pick one</div>`;
       for (const c of pv.conflicts) { const ch = choices[c.key] || 'app';

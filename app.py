@@ -147,6 +147,18 @@ def backup_db():
     return out
 
 
+def named(db, kind, name):
+    """ID of the artist / genre called `name`, adding it to rekordbox if it's new. Empty name clears it."""
+    name = (name or "").strip()
+    if not name:
+        return None
+    get, add = (db.get_artist, db.add_artist) if kind == "artist" else (db.get_genre, db.add_genre)
+    hit = get(Name=name).first()
+    if hit is None:  # same name, different capitals: reuse it rather than make a near-duplicate
+        hit = next((x for x in get() if (x.Name or "").strip().lower() == name.lower()), None)
+    return (hit or add(name=name)).ID
+
+
 def write_to_rekordbox(changes, new_playlists):
     """changes: [{id, field, value}]. Everything lands in one commit, or nothing does."""
     db = open_db()
@@ -166,6 +178,12 @@ def write_to_rekordbox(changes, new_playlists):
                 c.Rating = int(v)
             elif f == "comment":
                 c.Commnt = v
+            elif f == "title":
+                c.Title = v
+            elif f == "artist":
+                c.ArtistID = named(db, "artist", v)
+            elif f == "genre":
+                c.GenreID = named(db, "genre", v)
             elif f.startswith("pl:"):
                 pid = created.get(f[3:], f[3:])
                 song = db.get_playlist_songs(PlaylistID=pid, ContentID=c.ID).first()
@@ -182,13 +200,13 @@ def write_to_rekordbox(changes, new_playlists):
         db.close()
 
 
-def write_file_tags(path, mood, stars, comment, fields):
-    """Mirror into the MP3 itself as a backup: comment (COMM), stars (POPM), mood (TXXX:MOOD)."""
+def write_file_tags(path, mood, stars, comment, fields, info=None):
+    """Mirror into the MP3 itself: comment (COMM), stars (POPM), mood (TXXX:MOOD), title / artist / genre."""
     if not path.lower().endswith(".mp3"):
         return "skipped (not an MP3)"
     if not os.path.exists(path):
         return "file not found (is the T7 plugged in?)"
-    from mutagen.id3 import ID3, ID3NoHeaderError, COMM, POPM, TXXX
+    from mutagen.id3 import ID3, ID3NoHeaderError, COMM, POPM, TXXX, TIT2, TPE1, TCON
     try:
         t = ID3(path)
     except ID3NoHeaderError:
@@ -208,6 +226,11 @@ def write_file_tags(path, mood, stars, comment, fields):
         m = next((x for x in MOODS if x["n"] == mood), None)
         if m:
             t.add(TXXX(encoding=3, desc="MOOD", text=f'{m["mood"]} ({m["color"]})'))
+    for f, frame in (("title", TIT2), ("artist", TPE1), ("genre", TCON)):
+        if f in fields:
+            t.delall(frame.__name__)
+            if (info or {}).get(f):
+                t.add(frame(encoding=3, text=info[f]))
     ver = t.version[1] if getattr(t, "version", None) else 3
     t.save(path, v2_version=3 if ver == 3 else 4)
     return "ok"
@@ -420,7 +443,7 @@ class State:
         changed = set()
         for e in edits:
             tid, f, v = str(e["id"]), e["field"], e["value"]
-            if tid not in self.tracks or not (f in ("color", "stars", "comment") or f.startswith("pl:")):
+            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre") or f.startswith("pl:")):
                 continue
             if f == "color":
                 v = int(v or 0)
@@ -428,6 +451,10 @@ class State:
                 v = max(0, min(5, int(v or 0)))
             elif f == "comment":
                 v = str(v or "")
+            elif f in ("title", "artist", "genre"):
+                v = " ".join(str(v or "").split())[:300]
+                if f == "title" and not v:
+                    continue
             else:
                 v = bool(v)
             b = self.base(tid, f)
@@ -489,7 +516,7 @@ class State:
             for tid, fields in by_track.items():
                 v = self.view(tid)
                 try:
-                    res = write_file_tags(v["path"], v["color"], v["stars"], v["comment"], fields)
+                    res = write_file_tags(v["path"], v["color"], v["stars"], v["comment"], fields, v)
                 except Exception as e:
                     res = f"error: {e.__class__.__name__}: {e}"
                 if res == "ok":
