@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.10.1 (Nov 23, 2026)
+- Tighter tag panel: removed playlist suggestions, the "comment written to rekordbox" preview, and the Cues section (cues still show on the waveform).
+
 ## 1.10.0 (Nov 23, 2026)
 - Genre filter is now a search box with multi-select: click it for the list, type to narrow it, click or Enter to tick as many genres as you want (picked ones float to the top). × clears. Works on top of any view.
 

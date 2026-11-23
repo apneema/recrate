@@ -582,14 +582,6 @@ function renderPanel() {
   quick.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
     h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('quick' + (i + 1)))}</span><span class="nm" title="${esc(plPath(id))}">${esc(plName(id))}</span><span class="st">${s === 'on' ? '✓' : s === 'part' ? '–' : ''}</span></button>`; });
   h += `<button class="qbtn" id="openpicker"><span class="kbd">${esc(keyLabel('picker'))}</span><span class="nm">Any playlist…</span></button></div>`;
-  if (one) {
-    const sug = suggestPl(one);
-    if (sug.length) {
-      h += `<div class="help" style="margin-top:10px">Suggested from your habits</div><div class="chips" style="margin-top:6px">`;
-      for (const s of sug) h += `<button class="chip sugg" data-pl="${esc(s.id)}" title="${esc(s.why)}">+ ${esc(plName(s.id))}</button>`;
-      h += `</div><div class="help" style="margin-top:4px">${esc(sug[0].why)}</div>`;
-    }
-  }
   if (one && one.pl.length) h += `<div class="help" style="margin-top:8px">In: ${one.pl.map((p) => esc(plName(p))).join(', ')}</div>`;
   h += `</div>`;
   // comment
@@ -602,10 +594,8 @@ function renderPanel() {
   if (one) {
     const pc = parseComment(one.comment);
     h += `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>`;
-    h += `<div class="preview"><small>Comment (written to rekordbox + file on sync)</small>${esc(one.comment) || '—'}</div>`;
   }
   h += `</div>`;
-  if (one) h += `<div><div class="lab"><b>Cues</b><span>click a cue to play from it</span></div><div id="cuebox" style="margin-top:8px"></div></div>`;
   P.innerHTML = h;
   renderCues();
 }
