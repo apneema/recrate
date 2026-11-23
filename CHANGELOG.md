@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.11.1 (Nov 23, 2026)
+- Comment → Add a word searches every word already in your comments (most used first, with counts). Enter picks the existing spelling, so "trippy" adds your "Trippy". A new word is only added from "+ New word". Focus stays in the box so you can add several.
+
 ## 1.11.0 (Nov 23, 2026)
 - Set hot cues anywhere: right-click the waveform → Set / Move cue A–D here, or Remove. Or ⌥A–⌥D at the playhead. Snaps to the nearest beat. Pending until Sync, then written into rekordbox (moves an existing cue in place; new ones copy the format of a cue rekordbox made). Undo works.
 - Suggested A–D only show when the track has no hot cues in rekordbox and you haven't set any. Right-click → "Add suggested A–D" to take them.

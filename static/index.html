@@ -57,6 +57,8 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .tinfo{position:relative;padding-right:34px}
 .gglbtn{position:absolute;right:0;bottom:0;width:30px;height:30px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);display:grid;place-items:center;cursor:pointer}
 .gglbtn:hover{color:var(--text);border-color:var(--muted)}
+.vfield{position:relative;display:flex;flex-direction:column;gap:6px}
+#vsug{position:absolute;top:100%;left:0;right:0;margin-top:4px;z-index:20;max-height:300px;overflow:auto;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .gopt{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--text);font-size:13px;text-align:left;cursor:pointer}
 .gopt.hl{background:var(--field)}.gopt .bx{width:14px;height:14px;flex:none;border:1px solid #6B7080;border-radius:3px;display:grid;place-items:center;font-size:10px}
 .gopt.sel .bx{background:var(--text);border-color:var(--text);color:var(--panel2)}.gopt .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gopt .gc{color:var(--faint);font-size:12px}
@@ -229,6 +231,7 @@ async function api(path, body) {
   return j;
 }
 async function load(reload) {
+  WORDS = null;
   L = await api('/api/library' + (reload ? '?reload=1' : ''));
   byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null;
   for (const id of [...selected]) if (!byId.has(id)) selected.delete(id);
@@ -258,7 +261,7 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); if (W) drawWave(); }
+function applyTracks(ts) { WORDS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); renderRows(); renderPanel(); if (W) drawWave(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -596,7 +599,7 @@ function renderPanel() {
   h += `<div><div class="lab"><b>Comment</b><span>C for note</span></div><div class="chips">`;
   for (const v of L.vibes) { const s = state(ts, (t) => hasTok(t, v)); h += `<button class="chip ${s}" data-vibe="${esc(v)}" aria-pressed="${s === 'on'}">${esc(v)}</button>`; }
   for (const v of custom.slice(0, 20)) { const s = state(ts, (t) => hasTok(t, v)); h += `<button class="chip custom ${s}" data-vibe="${esc(v)}" title="From your existing comment" aria-pressed="${s === 'on'}">${esc(v)}</button>`; }
-  h += `</div><label class="field">Add a word<input id="addvibe" placeholder="type + Enter"></label>`;
+  h += `</div><div class="field vfield"><label for="addvibe">Add a word</label><input id="addvibe" placeholder="Search your words…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="vsug"><div id="vsug" role="listbox" hidden></div></div>`;
   if (one) {
     const pc = parseComment(one.comment);
     h += `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>`;
@@ -672,7 +675,12 @@ $('#panel').addEventListener('click', (e) => {
   }
 });
 $('#panel').addEventListener('keydown', (e) => {
-  if (e.target.id === 'addvibe' && e.key === 'Enter') { const v = e.target.value.trim(); if (v) toggleVibe(v, true); e.target.value = ''; }
+  if (e.target.id === 'addvibe') {
+    if (e.key === 'ArrowDown') { e.preventDefault(); vHl = Math.min(vOpts.length - 1, vHl + 1); drawWords(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); vHl = Math.max(0, vHl - 1); drawWords(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const o = vOpts[vHl]; const v = o ? o.word : e.target.value.trim(); if (v) addWord(v); }
+    else if (e.key === 'Escape') { e.stopPropagation(); e.target.value = ''; e.target.blur(); }
+  }
   if (e.target.id === 'note' && e.key === 'Enter') { e.target.blur(); }
   if (e.key === 'Escape') e.target.blur();
 });
@@ -702,10 +710,38 @@ function togglePl(pid, force) {
     L.settings.recent = r; saveSettings({recent:r});
   }
 }
+// every word already used in your comments, with how often, in its most common spelling
+let WORDS = null;
+function allWords() {
+  if (WORDS) return WORDS;
+  const m = new Map();
+  for (const t of L.tracks) for (const tok of parseComment(t.comment).tokens) {
+    const k = tok.toLowerCase(), e = m.get(k) || {n:0, sp:new Map()}; e.n++; e.sp.set(tok, (e.sp.get(tok) || 0) + 1); m.set(k, e);
+  }
+  for (const v of L.vibes) if (!m.has(v.toLowerCase())) m.set(v.toLowerCase(), {n:0, sp:new Map([[v, 1]])});
+  return WORDS = [...m.values()].map((e) => ({word:[...e.sp].sort((a, b) => b[1] - a[1])[0][0], n:e.n})).sort((a, b) => b.n - a.n || a.word.localeCompare(b.word));
+}
+let vOpts = [], vHl = 0;
+function drawWords() {
+  const box = $('#vsug'), inp = $('#addvibe'); if (!box || !inp) return;
+  const raw = inp.value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase(), ws = allWords();
+  const starts = ws.filter((w) => w.word.toLowerCase().startsWith(q)), has = ws.filter((w) => !w.word.toLowerCase().startsWith(q) && w.word.toLowerCase().includes(q));
+  vOpts = [...starts, ...has].slice(0, q ? 8 : 10);
+  if (raw && !ws.some((w) => w.word.toLowerCase() === q)) vOpts.push({word:raw, n:0, isNew:true});
+  vHl = Math.max(0, Math.min(vHl, vOpts.length - 1));
+  const ts = sel();
+  box.innerHTML = vOpts.map((o, i) => `<button class="gopt${i === vHl ? ' hl' : ''}" data-vi="${i}" role="option" tabindex="-1"><span class="gn">${o.isNew ? '+ New word “' + esc(o.word) + '”' : esc(o.word)}</span><span class="gc">${o.isNew ? '' : ts.length && ts.every((t) => hasTok(t, o.word)) ? 'On' : o.n}</span></button>`).join('') || '<div class="help" style="padding:8px">No words yet. Type one.</div>';
+  box.hidden = false; inp.setAttribute('aria-expanded', 'true');
+}
+$('#panel').addEventListener('focusin', (e) => { if (e.target.id === 'addvibe') { vHl = 0; drawWords(); } });
+$('#panel').addEventListener('input', (e) => { if (e.target.id === 'addvibe') { vHl = 0; drawWords(); } });
+$('#panel').addEventListener('focusout', (e) => { if (e.target.id === 'addvibe') { const b = $('#vsug'); if (b) b.hidden = true; e.target.setAttribute('aria-expanded', 'false'); } });
+$('#panel').addEventListener('mousedown', (e) => { if (e.target.closest('#vsug')) { e.preventDefault(); const b = e.target.closest('[data-vi]'); if (b) addWord(vOpts[+b.dataset.vi].word); } });
+async function addWord(v) { await toggleVibe(v, true); const i = $('#addvibe'); if (i) i.focus(); }
 function toggleVibe(v, forceAdd) {
   const ts = sel(); if (!ts.length) return;
   const add = forceAdd || !ts.every((t) => hasTok(t, v));
-  edit(ts.map((t) => {
+  return edit(ts.map((t) => {
     const pc = parseComment(t.comment);
     let toks = pc.tokens.filter((x) => x.toLowerCase() !== v.toLowerCase());
     if (add) toks.push(v);
