@@ -34,7 +34,30 @@ if [ -z "$RUNNING" ]; then
   curl -s -m 1 "$URL/api/status" >/dev/null || fail "DJ Library didn't start. The details are in $LOG"
 fi
 
-# 3. open it as its own window (Chrome app mode: no tabs or address bar), else the default browser
+# 3. open its window. Normally DJ Library's own Mac window (built once on this Mac with Apple's
+#    Swift compiler, so it shows as "DJ Library" in the Dock and Cmd+Tab). Falls back to a Chrome
+#    window if that can't be built, or if data/use-chrome exists.
+CONTENTS="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$CONTENTS/Resources/window/main.swift"; BIN="$CONTENTS/MacOS/DJLibraryWindow"
+if [ ! -f "$ROOT/data/use-chrome" ] && [ -f "$SRC" ]; then
+  SUM="$(shasum "$SRC" | cut -c1-40)"
+  if { [ ! -x "$BIN" ] || [ "$(cat "$BIN.sum" 2>/dev/null)" != "$SUM" ]; } && [ "$(cat "$BIN.failed" 2>/dev/null)" != "$SUM" ]; then
+    if xcode-select -p >/dev/null 2>&1 && xcrun --find swiftc >/dev/null 2>&1; then
+      note "Setting up the DJ Library window (one time, about 30 seconds)"
+      echo "---- $(date) building window" >>"$LOG"
+      if xcrun swiftc -O -swift-version 5 -suppress-warnings "$SRC" -o "$BIN.new" >>"$LOG" 2>&1; then
+        mv -f "$BIN.new" "$BIN"; echo "$SUM" >"$BIN.sum"
+      else
+        rm -f "$BIN.new"; echo "$SUM" >"$BIN.failed"; echo "window build failed, using Chrome" >>"$LOG"
+      fi
+    else
+      echo "no Swift compiler (run: xcode-select --install), using Chrome" >>"$LOG"
+    fi
+  fi
+  if [ -x "$BIN" ] && [ "$(cat "$BIN.sum" 2>/dev/null)" = "$SUM" ]; then
+    DJLIB_URL="http://127.0.0.1:$PORT" exec "$BIN"
+  fi
+fi
 if [ -d "/Applications/Google Chrome.app" ]; then
   open -na "Google Chrome" --args --app="$URL" --window-size=1440,900
 else

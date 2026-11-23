@@ -1,0 +1,165 @@
+// DJ Library's own Mac window: a WebKit view onto the local app, so it shows up as "DJ Library"
+// in the Dock and Cmd+Tab. The launcher builds this once per Mac (and again when this file changes).
+import Cocoa
+import WebKit
+
+let appURL = URL(string: ProcessInfo.processInfo.environment["DJLIB_URL"] ?? "http://127.0.0.1:8765")!
+
+final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
+    var window: NSWindow!
+    var web: WKWebView!
+    var retries = 0
+    var serverStopped = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        buildMenu()
+        let config = WKWebViewConfiguration()
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.userContentController.add(self, name: "djlib")
+        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1440, height: 900), configuration: config)
+        web.uiDelegate = self
+        web.navigationDelegate = self
+        web.autoresizingMask = [.width, .height]
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                          backing: .buffered, defer: false)
+        window.title = "DJ Library"
+        window.minSize = NSSize(width: 420, height: 480)
+        window.backgroundColor = NSColor(calibratedRed: 0.07, green: 0.08, blue: 0.09, alpha: 1)
+        window.collectionBehavior = [.fullScreenPrimary]
+        window.contentView = web
+        window.center()
+        window.setFrameAutosaveName("DJLibraryMain")   // reopens where you left it, same size
+        window.makeKeyAndOrderFront(nil)
+        web.load(URLRequest(url: appURL))
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func buildMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        main.addItem(appItem)
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Hide DJ Library", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(NSMenuItem.separator())
+        appMenu.addItem(withTitle: "Quit DJ Library", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+
+        // Undo is left out on purpose: Cmd+Z goes to DJ Library's own undo.
+        let editItem = NSMenuItem()
+        main.addItem(editItem)
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = edit
+
+        let viewItem = NSMenuItem()
+        main.addItem(viewItem)
+        let view = NSMenu(title: "View")
+        let reload = NSMenuItem(title: "Reload", action: #selector(reloadPage(_:)), keyEquivalent: "r")
+        reload.target = self
+        view.addItem(reload)
+        let full = NSMenuItem(title: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        full.keyEquivalentModifierMask = [.command, .control]
+        view.addItem(full)
+        viewItem.submenu = view
+
+        let winItem = NSMenuItem()
+        main.addItem(winItem)
+        let win = NSMenu(title: "Window")
+        win.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        win.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        winItem.submenu = win
+
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = win
+    }
+
+    @objc func reloadPage(_ sender: Any?) {
+        web.reload()
+    }
+
+    // Closing the window quits the app (and stops the local server; unsynced edits are kept).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if serverStopped { return }
+        var req = URLRequest(url: appURL.appendingPathComponent("api/quit"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = "{}".data(using: .utf8)
+        req.timeoutInterval = 2
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: req) { _, _, _ in done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 2)
+    }
+
+    // The page's Quit button
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        if let body = message.body as? String, body == "quit" {
+            serverStopped = true
+            NSApp.terminate(nil)
+        }
+    }
+
+    // The server may still be starting: try again for a few seconds.
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if retries >= 30 { return }
+        retries += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            webView.load(URLRequest(url: appURL))
+        }
+    }
+
+    // Links to other sites open in your browser.
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if let u = navigationAction.request.url, let scheme = u.scheme, scheme.hasPrefix("http"), u.host != appURL.host {
+            NSWorkspace.shared.open(u)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
+    }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let u = navigationAction.request.url {
+            NSWorkspace.shared.open(u)
+        }
+        return nil
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        NSApp.terminate(nil)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert()
+        a.messageText = message
+        a.addButton(withTitle: "OK")
+        a.runModal()
+        completionHandler()
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert()
+        a.messageText = message
+        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Cancel")
+        completionHandler(a.runModal() == .alertFirstButtonReturn)
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()

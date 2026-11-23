@@ -16,7 +16,9 @@ Reads rekordbox's own database and analysis (waveforms, beat grid, phrases). Edi
 
 ## Using it
 
-Open **DJ Library** from the Dock. It updates itself from GitHub, starts, and opens in its own window. **Quit** in the top bar stops it; unsynced edits are kept.
+Open **DJ Library** from the Dock. It updates itself from GitHub, starts, and opens in its own window. **Quit** in the top bar, closing the window, or Cmd+Q stops it; unsynced edits are kept.
+
+The window is a small native Mac app, built on your Mac the first time (needs Apple's Command Line Tools, which git already installed). If that build fails, it opens in a Chrome window instead; the reason is in `data/launcher.log`. To force Chrome, create an empty file `data/use-chrome`.
 
 Without the app: `python3.13 app.py`, then open http://localhost:8765.
 

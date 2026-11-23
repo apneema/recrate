@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0 (Nov 23, 2026)
+- Its own Mac window: shows as "DJ Library" in the Dock and Cmd+Tab (it was a Chrome window). Built once on your Mac with Apple's Swift compiler the first time you open it, about 30 seconds. Remembers its size and position. Closing the window or Cmd+Q quits. Falls back to Chrome if it can't be built (or if `data/use-chrome` exists).
+- Tag panel: Comment now comes before Playlists. Playlists are a 2-column grid. Energy is just the stars (the label shows on hover).
+- Hovering a mood shows its full description.
+- The tag panel scrolls back to the top when the track changes (like when the next song starts).
+- New playlist, reset shortcuts and discard use in-app dialogs instead of browser popups.
+
 ## 1.8.0 (Nov 23, 2026)
 - Genre filter next to the list title (with counts). Works on top of any view: Collection, a playlist, a mood, a search.
 - Edit title, artist and genre: double-click them in the tag panel. Genre picks from your existing genres first; "+ New genre" only if you type one that doesn't exist. Undo (⌘Z) works.

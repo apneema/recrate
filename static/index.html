@@ -71,12 +71,13 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 #scroll:focus{outline:none}
 .mood.on{box-shadow:0 0 0 2px var(--panel2),0 0 0 4px var(--text)}
 .mood.part{box-shadow:0 0 0 2px var(--panel2),0 0 0 4px #6B7080}
-.moodtxt{margin-top:8px;color:var(--muted);font-size:13px;min-height:36px}
+.moodtxt{margin-top:8px;color:var(--muted);font-size:13px;min-height:36px}.moodtxt.hov{color:var(--text)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.choice{height:54px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.choice{height:34px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .choice.on{border-color:var(--text);background:#2A2E37}.choice.part{border-color:#6B7080}
-.choice .s{color:var(--star);letter-spacing:1px}.choice .d{font-size:12px;color:var(--text2)}
-.qlist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.choice .s{color:var(--star);letter-spacing:2px;font-size:15px}.choice .d{font-size:12px;color:var(--text2)}
+.qlist{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.qlist>.help,.qlist>#openpicker{grid-column:1/-1}
+.qbtn .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qbtn .st{flex:none}
 .qbtn{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);text-align:left}
 .qbtn.on{border-color:var(--ok);background:#1F2A22}.qbtn.part{border-color:#4E7A57}
 .qbtn .st{margin-left:auto;font-size:12px;color:var(--ok)}
@@ -134,7 +135,7 @@ button.navh:hover{color:var(--text2)}
   .btn{white-space:nowrap}
   .cols>:nth-child(3),.row>:nth-child(3),.cols>:nth-child(n+7),.row>:nth-child(n+7){display:none}
   aside{border-left:0;padding:14px 12px;gap:16px}
-  .mood{height:44px}.choice{height:44px}.moodtxt{min-height:0}
+  .mood{height:44px}.choice{height:32px}.moodtxt{min-height:0}
   header{gap:10px;padding:8px 12px}.brand span,.brand{font-size:0}.brand svg{width:18px;height:18px}
   .search{flex:1 1 60px;min-width:0}.search input{min-width:0;width:100%}header>*{min-width:0}
   .status{gap:6px;font-size:0}.status #rbstat,.status>span{display:none}.status .btn{font-size:13px;padding:0 10px}
@@ -454,8 +455,23 @@ $('#nav').addEventListener('click', async (e) => {
 const closeNav = () => document.body.classList.remove('navopen');
 $('#navbtn').onclick = () => document.body.classList.toggle('navopen');
 $('#navshade').onclick = closeNav;
+// In-app dialog instead of the browser's confirm() / prompt(), which the Mac window doesn't show.
+function ask(message, {input = false, ok = 'OK', danger = false} = {}) {
+  return new Promise((done) => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="dlg" role="dialog" aria-label="${esc(message)}" style="max-width:420px"><div class="hd"><h2 style="font-size:16px">${esc(message)}</h2></div>${input ? '<div class="sec"><input id="askin" style="width:100%" aria-label="' + esc(message) + '"></div>' : ''}<div class="ft"><span style="flex:1"></span><button class="btn" id="askno">Cancel</button><button class="btn primary" id="askok"${danger ? ' style="background:#F0443A;border-color:#F0443A;color:#fff"' : ''}>${esc(ok)}</button></div></div>`;
+    document.body.appendChild(m);
+    const fin = (v) => { m.remove(); document.removeEventListener('keydown', key, true); done(v); };
+    const yes = () => fin(input ? (m.querySelector('#askin').value.trim() || null) : true);
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(input ? null : false); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); yes(); } };
+    document.addEventListener('keydown', key, true);
+    m.querySelector('#askno').onclick = () => fin(input ? null : false); m.querySelector('#askok').onclick = yes;
+    m.addEventListener('mousedown', (e) => { if (e.target === m) fin(input ? null : false); });
+    (m.querySelector('#askin') || m.querySelector('#askok')).focus();
+  });
+}
 async function newPlaylist(name) {
-  name = name ?? prompt('New playlist name'); if (!name) return null;
+  name = name ?? await ask('New playlist name', {input:true, ok:'Create'}); if (!name) return null;
   const r = await api('/api/playlist/new', {name}); L.playlists = r.playlists; renderNav(); toast('Playlist "' + name + '" will be created on sync');
   return r.id;
 }
@@ -502,8 +518,10 @@ function suggestPl(t) {
   return out.sort((a, b) => b.score - a.score).slice(0, 3);
 }
 function state(ts, fn) { const n = ts.filter(fn).length; return n === 0 ? '' : n === ts.length ? 'on' : 'part'; }
+let panelFor = null;
 function renderPanel() {
   const ts = sel(); const P = $('#panel'); syncWave();
+  const shown = ts.map((t) => t.id).join(','); if (shown !== panelFor) { panelFor = shown; P.scrollTop = 0; }
   if (!ts.length) { P.innerHTML = '<div class="empty">Click a track to tag it.<br><br><div class="help">Space play · double-click plays · J/K next/prev · 1–8 mood · 0 clear<br>⇧1 ⇧3 ⇧5 stars · Q W E R T pinned · A S D recent · P any playlist<br>C comment note · ←/→ 16 bars · ⌘Z undo · / search<br>N next · B previous · X shuffle · L auto-play</div></div>'; return; }
   const one = ts.length === 1 ? ts[0] : null;
   const cm = one ? moodOf(one.color) : null;
@@ -518,19 +536,20 @@ function renderPanel() {
   h += `</div><div class="moodtxt">${cm ? '<b style="color:var(--text)">' + esc(cm.mood) + '</b>: ' + esc(cm.desc) : (one ? 'No mood yet' : '')}</div></div>`;
   h += `<div><div class="lab"><b>Energy</b><span>⇧1 · ⇧3 · ⇧5 · ⇧0 clears</span></div><div class="grid3">`;
   for (const n of [1, 3, 5]) { const s = state(ts, (t) => t.stars === n);
-    h += `<button class="choice ${s}" data-stars="${n}" aria-pressed="${s === 'on'}"><span class="s">${'★'.repeat(n)}</span><span class="d">${STAR_DESC[n]}</span></button>`; }
+    h += `<button class="choice ${s}" data-stars="${n}" aria-pressed="${s === 'on'}" title="${STAR_DESC[n]}" aria-label="${n} stars: ${STAR_DESC[n]}"><span class="s">${'★'.repeat(n)}</span></button>`; }
   h += `</div></div>`;
+  const plStart = h.length;
   const quick = L.settings.quick.filter((id) => L.playlists.some((p) => p.id === id));
   h += `<div><div class="lab"><b>Playlists</b><span>Q W E R T · A S D recent · P any</span></div><div class="qlist">`;
   const recent = recentPl();
   if (recent.length) {
     h += `<div class="help" style="margin-top:-2px">Recently added to</div>`;
     recent.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
-      h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('recent' + (i + 1)))}</span>${esc(plName(id))}<span class="st">${s === 'on' ? 'Added' : s === 'part' ? 'Some' : ''}</span></button>`; });
+      h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('recent' + (i + 1)))}</span><span class="nm" title="${esc(plPath(id))}">${esc(plName(id))}</span><span class="st">${s === 'on' ? '✓' : s === 'part' ? '–' : ''}</span></button>`; });
     if (quick.length) h += `<div class="help" style="margin-top:4px">Pinned</div>`;
   }
   quick.forEach((id, i) => { const s = state(ts, (t) => t.pl.includes(id));
-    h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('quick' + (i + 1)))}</span>${esc(plName(id))}<span class="st">${s === 'on' ? 'Added' : s === 'part' ? 'Some' : ''}</span></button>`; });
+    h += `<button class="qbtn ${s}" data-pl="${esc(id)}" aria-pressed="${s === 'on'}"><span class="kbd">${esc(keyLabel('quick' + (i + 1)))}</span><span class="nm" title="${esc(plPath(id))}">${esc(plName(id))}</span><span class="st">${s === 'on' ? '✓' : s === 'part' ? '–' : ''}</span></button>`; });
   h += `<button class="qbtn" id="openpicker"><span class="kbd">${esc(keyLabel('picker'))}</span>Any playlist…</button></div>`;
   if (one) {
     const sug = suggestPl(one);
@@ -542,6 +561,7 @@ function renderPanel() {
   }
   if (one && one.pl.length) h += `<div class="help" style="margin-top:8px">In: ${one.pl.map((p) => esc(plName(p))).join(', ')}</div>`;
   h += `</div>`;
+  const plBlock = h.slice(plStart); h = h.slice(0, plStart);
   // comment
   const custom = [];
   for (const t of ts) for (const tok of parseComment(t.comment).tokens) if (!L.vibes.some((v) => v.toLowerCase() === tok.toLowerCase()) && !custom.some((c) => c.toLowerCase() === tok.toLowerCase())) custom.push(tok);
@@ -554,11 +574,18 @@ function renderPanel() {
     h += `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>`;
     h += `<div class="preview"><small>Comment (written to rekordbox + file on sync)</small>${esc(one.comment) || '—'}</div>`;
   }
-  h += `</div>`;
+  h += `</div>` + plBlock;
   if (one) h += `<div><div class="lab"><b>Cues</b><span>click a cue to play from it</span></div><div id="cuebox" style="margin-top:8px"></div></div>`;
   P.innerHTML = h;
   renderCues();
 }
+$('#panel').addEventListener('mouseover', (e) => {
+  const b = e.target.closest('.mood'); const box = $('#panel .moodtxt'); if (!box) return;
+  if (!box.dataset.rest) box.dataset.rest = box.innerHTML;
+  const m = b && moodOf(+b.dataset.mood);
+  box.innerHTML = m ? `<b style="color:${m.hex}">${esc(m.mood)}</b> <span style="color:var(--faint)">(${esc(m.color)})</span>: ${esc(m.desc)}` : box.dataset.rest;
+  box.classList.toggle('hov', !!m);
+});
 $('#panel').addEventListener('dblclick', (e) => {
   const el = e.target.closest('[data-meta]'); const t = sel()[0]; if (!el || !t || sel().length !== 1) return;
   const f = el.dataset.meta;
@@ -997,6 +1024,7 @@ function openSettings() {
     save(); draw();
   };
   const onKey = (e) => {
+    if (document.querySelectorAll('.modal').length > 1) return;
     if (!recording) { if (e.key === 'Escape') { e.preventDefault(); close(); } return; }
     e.preventDefault(); e.stopPropagation();
     if (e.key === 'Escape') { recording = null; return draw(); }
@@ -1006,7 +1034,7 @@ function openSettings() {
   document.addEventListener('keydown', onKey, true);
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
   m.addEventListener('change', (e) => { if (draft && e.target.closest('.draft')) { readDraft(); if (e.target.id === 'dtype') draw(); } });
-  m.addEventListener('click', (e) => {
+  m.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.rec) {
       const custom = !!b.dataset.c, id = b.dataset.rec;
@@ -1027,7 +1055,7 @@ function openSettings() {
       const c = {id:'c' + Date.now(), keys:[], ...draft}; L.settings.custom = [...(L.settings.custom || []), c]; draft = null;
       recording = {id:c.id, custom:true, i:-1, label:CUSTOM_TYPES[c.type](c).label}; draw();
     }
-    else if (b.id === 'resetall') { if (confirm('Put every built-in shortcut back to its default? Your own shortcuts stay.')) { L.settings.keys = {}; save(); draw(); } }
+    else if (b.id === 'resetall') { if (await ask('Put every built-in shortcut back to its default? Your own shortcuts stay.', {ok:'Reset'})) { L.settings.keys = {}; save(); draw(); } }
     else if (b.id === 'sclose') close();
   });
   draw();
@@ -1038,6 +1066,8 @@ $('#reload').onclick = async () => { await load(true); toast('Re-read rekordbox'
 $('#syncbtn').onclick = openSync;
 $('#quitbtn').onclick = async () => {
   try { const r = await api('/api/quit', {}); audio.pause();
+    const mac = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.djlib;
+    if (mac) { mac.postMessage('quit'); return; }
     document.body.innerHTML = `<div class="empty" style="padding-top:30vh;font-size:16px">DJ Library has stopped.${r.pending_saved ? '<br><span class="help">' + r.pending_saved + ' unsynced change' + (r.pending_saved === 1 ? ' is' : 's are') + ' saved for next time.</span>' : ''}<br><br><span class="help">You can close this window.</span></div>`;
   } catch (e) { toast('Couldn’t quit: ' + e.message); }
 };
@@ -1083,7 +1113,7 @@ async function openSync() {
     if (b.dataset.k) { choices[b.dataset.k] = b.dataset.v; draw(); }
     else if (b.id === 'cancel') close();
     else if (b.id === 'recheck') { pv = await api('/api/sync/preview'); draw(); }
-    else if (b.id === 'discard') { if (confirm('Throw away all unsynced changes?')) { await api('/api/discard', {}); close(); history = []; await load(false); toast('Discarded'); } }
+    else if (b.id === 'discard') { if (await ask('Throw away all unsynced changes?', {ok:'Throw away', danger:true})) { await api('/api/discard', {}); close(); history = []; await load(false); toast('Discarded'); } }
     else if (b.id === 'apply') {
       b.disabled = true; b.textContent = 'Writing…';
       try {
