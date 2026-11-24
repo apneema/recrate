@@ -195,7 +195,7 @@ button.navh:hover{color:var(--text2)}
 <body>
 <div class="app">
   <header>
-    <button class="btn navbtn" id="navbtn" aria-label="Show playlists" title="Playlists (G)">☰</button>
+    <button class="btn navbtn" id="navbtn" aria-label="Show playlists" title="Playlists (⇧G)">☰</button>
     <div class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>Library</div>
     <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3A7B0" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Search artist, title, label, comment  ( / )" aria-label="Search library"></label>
@@ -683,7 +683,7 @@ function renderPanel() {
   // comment
   const custom = [];
   for (const t of ts) for (const tok of parseComment(t.comment).tokens) if (!custom.some((c) => c.toLowerCase() === tok.toLowerCase())) custom.push(tok);
-  h += `<div><div class="lab"><b>Comment</b><span>C for note</span></div>`;
+  h += `<div><div class="lab"><b>Comment</b><span>${esc(keyLabel('addword') || '')}${keyLabel('addword') ? ' adds a word' : ''}</span></div>`;
   const chip = (v) => { const st = state(ts, (t) => hasTok(t, v)); return `<button class="chip ${st}" data-vibe="${esc(v)}" aria-pressed="${st === 'on'}">${esc(v)}</button>`; };
   const take = (list, n) => list.slice(0, n);   // rows are filled to the panel width after render, without repeats
   const gname = topGenre(ts), gw = genreWords(gname);
@@ -693,7 +693,6 @@ function renderPanel() {
                 ['Recent', on.recent ? take(ok(L.settings.recentWords || []), 14) : [], 'Words you added most recently']];
   const own = custom.filter((w) => !hiddenWord(w)).slice(0, 20); if (own.length) rows.push(['Track', own, 'Already in this track’s comment']);
   for (const [lab, words, tip] of rows) if (words.length) h += `<div class="crow${lab === 'Track' ? ' all' : ''}"><span class="crl" title="${esc(tip || '')}">${esc(lab)}</span><div class="chips">${words.map(chip).join('')}</div></div>`;
-  h += `<div class="field vfield"><label for="addvibe">Add a word</label><input id="addvibe" placeholder="Search your words…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="vsug"><div id="vsug" role="listbox" hidden></div></div>`;
   if (one) {
     const pc = parseComment(one.comment);
     h += `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>`;
@@ -927,7 +926,26 @@ function noteRecentWord(v) {
   const r = [v, ...(L.settings.recentWords || []).filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 12);
   L.settings.recentWords = r; saveSettings({recentWords:r});
 }
-let vOpts = [], vHl = 0;
+let vOpts = [], vHl = 0, vMoved = false;
+function openAddWord() {   // C: type a word, Enter applies it to the selected tracks (your existing spelling if it's already a word)
+  if (!sel().length) return toast('Select a track first');
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="dlg" role="dialog" aria-label="Add a word" style="max-width:380px"><div class="hd"><h2 style="font-size:16px">Add a word</h2><div class="help">${sel().length > 1 ? sel().length + ' tracks' : esc(sel()[0].title)} · Enter adds · ↑↓ pick one of yours · Esc closes</div></div><div class="sec vfield"><input id="addvibe" autocomplete="off" spellcheck="false" placeholder="Type a word…" aria-label="Word"><div id="vsug" role="listbox" style="position:static;margin-top:8px;box-shadow:none" hidden></div></div></div>`;
+  document.body.appendChild(m);
+  const inp = m.querySelector('#addvibe'), close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
+  const apply = (w) => { w = (w || '').trim().replace(/\s+/g, ' '); if (!w) return; const ex = allWords().find((x) => x.word.toLowerCase() === w.toLowerCase()); close(); toggleVibe(ex ? ex.word : w, true); };
+  const key = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); vHl = vMoved ? Math.min(vOpts.length - 1, vHl + 1) : 0; vMoved = true; drawWords(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); vMoved = true; vHl = Math.max(0, vHl - 1); drawWords(); }
+    else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); apply(vMoved && vOpts[vHl] ? vOpts[vHl].word : inp.value); }
+  };
+  document.addEventListener('keydown', key, true);
+  inp.addEventListener('input', () => { vHl = 0; vMoved = false; drawWords(); });
+  m.querySelector('#vsug').addEventListener('mousedown', (e) => { e.preventDefault(); const b = e.target.closest('[data-vi]'); if (b) apply(vOpts[+b.dataset.vi].word); });
+  m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  vHl = 0; vMoved = false; inp.focus(); drawWords();
+}
 function drawWords() {
   const box = $('#vsug'), inp = $('#addvibe'); if (!box || !inp) return;
   const raw = inp.value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase(), every = allWords(), ws = every.filter((w) => !hiddenWord(w.word) || w.word.toLowerCase() === q);
@@ -936,7 +954,7 @@ function drawWords() {
   if (raw && !every.some((w) => w.word.toLowerCase() === q)) vOpts.push({word:raw, n:0, isNew:true});
   vHl = Math.max(0, Math.min(vHl, vOpts.length - 1));
   const ts = sel();
-  box.innerHTML = vOpts.map((o, i) => `<button class="gopt${i === vHl ? ' hl' : ''}" data-vi="${i}" role="option" tabindex="-1"><span class="gn">${o.isNew ? '+ New word “' + esc(o.word) + '”' : esc(o.word)}</span><span class="gc">${o.isNew ? '' : ts.length && ts.every((t) => hasTok(t, o.word)) ? 'On' : o.n}</span></button>`).join('') || '<div class="help" style="padding:8px">No words yet. Type one.</div>';
+  box.innerHTML = vOpts.map((o, i) => `<button class="gopt${vMoved && i === vHl ? ' hl' : ''}" data-vi="${i}" role="option" tabindex="-1"><span class="gn">${o.isNew ? '+ New word “' + esc(o.word) + '”' : esc(o.word)}</span><span class="gc">${o.isNew ? '' : ts.length && ts.every((t) => hasTok(t, o.word)) ? 'On' : o.n}</span></button>`).join('') || '<div class="help" style="padding:8px">No words yet. Type one.</div>';
   box.hidden = false; inp.setAttribute('aria-expanded', 'true');
 }
 $('#panel').addEventListener('focusin', (e) => { if (e.target.id === 'addvibe') { vHl = 0; drawWords(); } });
@@ -1276,7 +1294,7 @@ act('suggestcues', 'Cues', 'Add suggested cues A–D', [], addSuggested);
 act('down', 'Navigate', 'Next row', ['J', '↓'], () => moveCursor(1));
 act('up', 'Navigate', 'Previous row', ['K', '↑'], () => moveCursor(-1));
 act('search', 'Navigate', 'Search', ['/'], () => $('#q').focus());
-act('sidebar', 'Navigate', 'Show / hide playlists (small window)', ['G'], () => document.body.classList.toggle('navopen'));
+act('sidebar', 'Navigate', 'Show / hide playlists (small window)', ['Shift+G'], () => document.body.classList.toggle('navopen'));
 act('undo', 'Navigate', 'Undo', ['Cmd+Z', 'Ctrl+Z'], undo);
 act('sync', 'Navigate', 'Open Sync', [], openSync);
 for (let n = 1; n <= 8; n++) act('mood' + n, 'Mood & stars', 'Mood: ' + ['Romantic','Aggro','Groovy','Poppy','Organic','Fresh','Moody','Dark'][n - 1], [String(n)], () => setMood(n));
@@ -1290,8 +1308,10 @@ act('stars0', 'Mood & stars', 'Clear stars', ['Shift+0'], () => setStars(0));
 ['F','V'].forEach((k, i) => act('guess' + (i + 1), 'Playlists', 'Best-guess playlist ' + (i + 1), [k], () => { const id = GUESS[i]; if (id) togglePl(id); else toast('No guess ' + (i + 1) + ' for this track'); }));
 act('removefromview', 'Playlists', 'Remove selected from the playlist you’re viewing', ['⌫', 'Delete'], removeFromView);
 act('picker', 'Playlists', 'Any playlist (search / create)', ['P'], openPicker);
+act('genre', 'Tagging', 'Change genre', ['G'], () => { if (sel().length) openGenrePicker(sel()); else toast('Select a track first'); });
 act('googlegenre', 'Tagging', 'Google the genre', [], googleGenre);
-act('note', 'Tagging', 'Comment note', ['C'], () => { const n = $('#note'); if (n) n.focus(); });
+act('addword', 'Tagging', 'Add a comment word', ['C'], openAddWord);
+act('note', 'Tagging', 'Comment note', [], () => { const n = $('#note'); if (n) n.focus(); });
 
 const CUSTOM_TYPES = {
   playlist: (c) => ({label:'Add / remove: ' + plName(c.pl), fn:() => togglePl(c.pl)}),

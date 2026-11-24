@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.0 (Nov 23, 2026)
+- C adds a comment word: type it, Enter applies it to the selected tracks (your existing spelling if it's already a word) and it shows up as a suggestion from then on. ↑↓ picks one of your words instead. The Add a word box in the panel is gone.
+- G changes the genre (opens the genre picker for the selection). Showing the sidebar in the small window moved to ⇧G.
+- Comment note has no key by default; give it one in Settings.
+
 ## 1.15.1 (Nov 23, 2026)
 - Cue buttons show suggested cues too (dashed, with the time): click plays from it, ✓ on hover keeps it as a real cue. Each letter keeps its suggestion until it has a real cue.
 - Tag mode button moved to the top bar.

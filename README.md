@@ -31,7 +31,8 @@ Without the app: `python3.13 app.py`, then open http://localhost:8765.
 | Q W E R T | Pinned playlists (📌 in the sidebar) |
 | A S D | Last 3 playlists added to |
 | P | Any playlist (search, create) |
-| C | Comment note |
+| C | Add a comment word |
+| G | Change genre |
 | ← / → | Jump 16 bars |
 | ⌘Z | Undo |
 | N / B | Next / previous track |
