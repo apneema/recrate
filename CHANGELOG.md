@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.18.0 (Nov 23, 2026)
 - Duplicates: groups split into same file / same track (real duplicates) and other version (left alone). The best copy (most cues, playlists, tags, plays; missing files never win) is starred; "Keep this one" overrides. "Merge & remove" / "Clean up N groups…" (with review): the keeper takes the others' playlists (in the exact spot the removed copy had, so set order is kept), cues (if it has none), comment words, mood and stars, and the others are deleted on Sync.
 - Delete song (right-click): removed from rekordbox with its playlist entries and cues on Sync, file moved to the Trash (recoverable). Pending until Sync, undoable.
 - tools/rbdupe.py: one-time test that removing a track from rekordbox works on your library (check / remove / undo).
