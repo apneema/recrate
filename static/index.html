@@ -131,8 +131,11 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .preview small{display:block;font:11px Inter,system-ui,sans-serif;color:var(--faint);margin-bottom:3px}
 .empty{color:var(--muted);padding:30px 6px;text-align:center}
 .player{display:flex;align-items:center;gap:14px;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel)}
-.jumps{display:flex;flex-direction:column;gap:6px;width:314px;flex:none}.j16{display:flex;gap:6px}.j16 .btn{height:28px;flex:1;white-space:nowrap}
-.cuebtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 28px;gap:6px}
+.jumps{display:flex;flex-direction:column;gap:6px;width:380px;flex:none}.j16{display:flex;gap:6px}.j16 .btn{height:28px;flex:1;white-space:nowrap}
+.cuebtns{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 28px;gap:8px}
+.cbox.nud{display:grid;grid-template-columns:18px minmax(0,1fr) 18px}.cbox.nud .cbtn{border-radius:0;border-left:0;border-right:0}
+.cn{height:28px;border:1px solid #3A3F4A;background:#1A1D23;color:var(--text2);font-size:15px;line-height:1;padding:0;cursor:pointer}.cn.l{border-radius:6px 0 0 6px;order:-1}.cn.r{border-radius:0 6px 6px 0;order:2}.cn:hover{background:#2A2E37;color:var(--text)}
+.cbox.chas .cn{border-color:#3CCB5A}.cbox.cpend .cn{border-color:#ECEDEF}.cbox.csug:nth-child(odd) .cn{border-color:#2DD4D9;border-style:dashed}.cbox.csug:nth-child(even) .cn{border-color:#FF9A2E;border-style:dashed}
 .callok{height:28px;border-radius:6px;border:1px solid #3CCB5A;background:none;color:#3CCB5A;font-size:14px;cursor:pointer;padding:0}.callok:hover:not(:disabled){background:#3CCB5A;color:#0E0F12}.callok:disabled{border-color:#3A3F4A;color:var(--faint);opacity:.5;cursor:default}
 .cbox{position:relative}
 .cbtn{width:100%;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:none;color:var(--faint);display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;cursor:pointer;padding:0 4px}
@@ -142,7 +145,8 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .cbox.chas .cbtn:hover,.cbox.cpend .cbtn:hover{filter:brightness(1.1)}
 .cdel{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;border:1px solid #3A3F4A;background:var(--panel);color:var(--text2);font-size:11px;line-height:13px;padding:0;cursor:pointer;display:none}
 .cbox.csug .cbtn{border-style:dashed;color:var(--text2)}.cbox.csug:nth-child(odd) .cbtn{border-color:#2DD4D9}.cbox.csug:nth-child(even) .cbtn{border-color:#FF9A2E}.cdel.cok{color:#3CCB5A}
-.cstep{position:absolute;bottom:-7px;width:16px;height:16px;border-radius:50%;border:1px solid #3A3F4A;background:var(--panel);color:var(--text2);font-size:12px;line-height:12px;padding:0;cursor:pointer;display:none;z-index:2}.cstep.l{left:-6px}.cstep.r{right:-6px}.cbox.csug:hover .cstep,.cstep:focus{display:block}.cstep:hover{color:var(--text);border-color:var(--text)}
+.cstep{position:absolute;bottom:-7px;width:16px;height:16px;border-radius:50%;border:1px solid #3A3F4A;background:var(--panel);color:var(--text2);font-size:12px;line-height:12px;padding:0;cursor:pointer;display:none;z-index:2}.cstep.l{left:-6px}.cstep.r{right:-6px}.cbox.csug:hover .cstep,.cstep:focus{display:block}
+.cbox .cdel{z-index:3}.cstep:hover{color:var(--text);border-color:var(--text)}
 .hdtog{display:inline-flex;align-items:center;gap:6px}.hdtog[aria-pressed="true"]{background:var(--text);color:var(--panel2);border-color:var(--text)}
 .cbox.csug:hover .cdel,.cbox.chas:hover .cdel,.cbox.cpend:hover .cdel,.cdel:focus{display:block}.cdel:hover{color:var(--text);border-color:var(--text)}
 .pbtn.lbl{width:auto;padding:0 10px;gap:6px;display:inline-flex;align-items:center;border-radius:8px;font-size:12px}
@@ -237,7 +241,7 @@ button.navh:hover{color:var(--text2)}
     <button class="play" id="playbtn" aria-label="Play"><svg id="playicon" width="14" height="14" viewBox="0 0 24 24" fill="#0E0F12" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg></button>
     <button class="pbtn" id="nextbtn" aria-label="Next track" title="Next (N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
     <div class="np"><div id="npt" style="font-weight:600">Nothing playing</div><div id="npa" style="color:var(--muted);font-size:13px">Space plays the selected track</div></div>
-    <div class="wavebox" id="wavebox"><canvas id="wave" role="img" aria-label="Waveform. Click to play from that point, right-click to set a cue."></canvas><div class="wtip" id="wtip"></div></div>
+    <div class="wavebox" id="wavebox"><canvas id="wave" role="img" aria-label="Waveform. Click to play from that point, drag a cue flag to move it, right-click to set a cue."></canvas><div class="wtip" id="wtip"></div></div>
     <span class="time mono" id="time">0:00 / 0:00</span>
     <div class="jumps"><div class="cuebtns" id="cuebtns" aria-label="Hot cues"></div><div class="j16"><button class="btn" id="back16">← 16 bars</button><button class="btn" id="fwd16">16 bars →</button></div></div>
     <button class="pbtn tog" id="shufbtn" aria-pressed="false" title="Shuffle the current list (X)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -1189,6 +1193,11 @@ async function showWave(id) {
   renderCues(); renderCueBtns();
 }
 function cueMarks() {
+  const ms = cueMarksRaw();
+  if (DRAG && DRAG.id === waveId) { const m = ms.find((c) => c.name === DRAG.name && c.kind !== 'memory'); if (m) m.t = DRAG.t; else ms.push({t:DRAG.t, kind:'hot', name:DRAG.name, pending:true}); }
+  return ms;
+}
+function cueMarksRaw() {
   if (!W || !W.cues) return [];
   const t = byId.get(waveId), hot = (t && t.hot) || {}, pend = new Set((t && t.pending) || []);
   const marks = W.cues.filter((c) => c.kind === 0).map((c) => ({...c, kind:'memory', name:'Memory cue'}));
@@ -1200,11 +1209,16 @@ function cueMarks() {
 }
 function renderCueBtns() {
   const t = byId.get(waveId) || (sel().length === 1 ? sel()[0] : null), hot = (t && t.hot) || {}, pend = new Set((t && t.pending) || []);
+  const live = t && playingId === t.id;
   $('#cuebtns').innerHTML = ['A', 'B', 'C', 'D'].map((n) => {
-    const at = hot[n], has = at !== null && at !== undefined, cls = has ? (pend.has('cue:' + n) ? 'cpend' : 'chas') : '';
+    const at = hot[n], has = at !== null && at !== undefined;
     const sg = !has && t && waveId === t.id ? cueMarks().find((m) => m.kind === 'suggest' && m.name === n) : null;
-    if (sg) return `<div class="cbox csug">${n === 'B' || n === 'D' ? `<button class="cstep l" data-step="-1" data-l="${n}" aria-label="Move suggested ${n} 8 bars earlier" title="8 bars earlier (stops at a drop)">‹</button><button class="cstep r" data-step="1" data-l="${n}" aria-label="Move suggested ${n} 8 bars later" title="8 bars later (stops at a drop)">›</button>` : ''}<button class="cbtn" data-cuebtn="${n}" title="Suggested cue ${n}${sg.what ? ' (' + esc(sg.what) + ')' : ''}: click to play from it"><b>${n}</b><span class="ct">${fmtTime(sg.t)}</span></button><button class="cdel cok" data-cueok="${n}" data-t="${sg.t}" aria-label="Keep suggested cue ${n}" title="Keep it: make it a real cue ${n}">✓</button></div>`;
-    return `<div class="cbox ${cls}"><button class="cbtn" data-cuebtn="${n}" ${t ? '' : 'disabled'} title="${has ? 'Play from cue ' + n + (cls === 'cpend' ? ' (not synced yet)' : '') : 'Set cue ' + n + ' at the playhead'}"><b>${n}</b>${has ? `<span class="ct">${fmtTime(at)}</span>` : ''}</button>${has ? `<button class="cdel" data-cuedel="${n}" aria-label="Remove cue ${n}" title="Remove cue ${n}">×</button>` : ''}</div>`;
+    const cls = has ? (pend.has('cue:' + n) ? 'cpend' : 'chas') : sg ? 'csug' : '';
+    const tip = has ? (live ? 'Click: play from cue ' + n : 'Play from cue ' + n) + (cls === 'cpend' ? ' (not synced yet)' : '')
+      : sg ? (live ? 'Click: set cue ' + n + ' here, at the playhead (suggested: ' + fmtTime(sg.t) + ')' : 'Suggested cue ' + n + ': click to play from it') : 'Set cue ' + n + ' at the playhead';
+    const nud = (has || sg) ? `<button class="cn l" data-nudge="-1" data-l="${n}" aria-label="Move ${n} 1 bar earlier" title="1 bar earlier (⇧ 8 bars)">‹</button><button class="cn r" data-nudge="1" data-l="${n}" aria-label="Move ${n} 1 bar later" title="1 bar later (⇧ 8 bars)">›</button>` : '';
+    const corner = has ? `<button class="cdel" data-cuedel="${n}" aria-label="Remove cue ${n}" title="Remove cue ${n}">×</button>` : sg ? `<button class="cdel cok" data-cueok="${n}" data-t="${sg.t}" aria-label="Keep suggested cue ${n}" title="Keep it: make it a real cue ${n}">✓</button>` : '';
+    return `<div class="cbox ${cls}${nud ? ' nud' : ''}">${nud}<button class="cbtn" data-cuebtn="${n}" ${t ? '' : 'disabled'} title="${esc(tip)}"><b>${n}</b>${has ? `<span class="ct">${fmtTime(at)}</span>` : sg ? `<span class="ct">${fmtTime(sg.t)}</span>` : ''}</button>${corner}</div>`;
   }).join('') + (() => { const n = t && waveId === t.id ? cueMarks().filter((m) => m.kind === 'suggest').length : 0;
     return `<button class="callok" data-cueall="1" ${n ? '' : 'disabled'} title="${n ? 'Keep all ' + n + ' suggested cues' : 'No suggested cues to keep'}" aria-label="Keep all suggested cues">✓</button>`; })();
 }
@@ -1212,9 +1226,11 @@ $('#cuebtns').addEventListener('click', (e) => {
   if (e.target.closest('[data-cueall]')) return addSuggested();
   const d = e.target.closest('[data-cuedel]'); if (d) return setCue(d.dataset.cuedel, null);
   const ok = e.target.closest('[data-cueok]'); if (ok) return setCue(ok.dataset.cueok, +ok.dataset.t);
-  const st = e.target.closest('[data-step]'); if (st) return stepSuggest(st.dataset.l, +st.dataset.step);
+  const st = e.target.closest('[data-nudge]'); if (st) return stepSuggest(st.dataset.l, +st.dataset.nudge, e.shiftKey);
   const b = e.target.closest('[data-cuebtn]'); if (!b) return; const n = b.dataset.cuebtn, t = byId.get(waveId);
-  if ((t && t.hot && t.hot[n] != null) || b.closest('.csug')) jumpCue(n); else cueAtPlayhead(n);
+  if (t && t.hot && t.hot[n] != null) jumpCue(n);
+  else if (b.closest('.csug') && playingId !== waveId) jumpCue(n);   // not playing yet: preview the suggestion
+  else cueAtPlayhead(n);                                              // playing: put it where you are
 });
 const SOVR = new Map();   // trackId -> {B: t, D: t} after stepping a suggestion with ‹ ›
 function stepped(t) {
@@ -1222,6 +1238,7 @@ function stepped(t) {
   const set = (L, tt, what) => { const c = cs.find((x) => x.name === L); if (c) { c.t = tt; c.what = what; } else cs.push({name:L, t:tt, what}); };
   if (o.B != null) { const i = at(o.B); set('B', o.B, 'drop (moved with ‹ ›)'); if (i >= 0) set('A', d[Math.max(0, i - 32)], '32 bars before B'); }
   if (o.D != null) { const i = at(o.D), bi = at((cs.find((x) => x.name === 'B') || {}).t ?? 0); set('D', o.D, 'drop (moved with ‹ ›)'); if (i >= 0) set('C', d[Math.max(bi, i - 32)], '32 bars before D'); }
+  if (o.A != null) set('A', o.A, 'moved by you'); if (o.C != null) set('C', o.C, 'moved by you');
   return cs.sort((a, b) => a.name.localeCompare(b.name));
 }
 function anchored(t, w) {   // suggestions for the letters you don't have yet, fitted around the ones you do
@@ -1253,6 +1270,7 @@ function anchored(t, w) {   // suggestions for the letters you don't have yet, f
     }
   }
   if (!has('C') && val('D') != null) put('C', at(Math.max(B != null ? idx(B) : 0, idx(val('D')) - 32)), '32 bars before D');
+  if (o.A != null && !has('A')) put('A', o.A, 'moved by you'); if (o.C != null && !has('C')) put('C', o.C, 'moved by you');
   // keep the order A ≤ B ≤ C ≤ D against the cues you have; anything that breaks it is left out
   const order = ['A', 'B', 'C', 'D'];
   for (const L of Object.keys(out)) {
@@ -1261,16 +1279,16 @@ function anchored(t, w) {   // suggestions for the letters you don't have yet, f
   }
   return Object.values(out);
 }
-function stepSuggest(L, dir) {   // 8 bars per click, anywhere; a detected drop on the way is a stop
-  const t = byId.get(waveId); if (!t || !W || !W.suggest) return;
+function stepSuggest(L, dir, big) {   // ‹ ›: 1 bar per click, ⇧ 8 bars (stops at a drop on the way). Real cues move too.
+  const t = byId.get(waveId); if (!t || !W) return;
   const d = W.down || []; if (d.length < 2) return;
-  const cur = [...anchored(t, W), ...Object.entries(t.hot || {}).filter(([, v]) => v != null).map(([name, tt]) => ({name, t:tt}))];
-  const now = (cur.find((c) => c.name === L) || {}).t; if (now == null) return;
-  const i = Math.max(0, d.findIndex((v) => v >= now - 0.01)), j = Math.max(0, Math.min(d.length - 1, i + dir * 8));
+  const real = t.hot && t.hot[L] != null;
+  const now = real ? t.hot[L] : ((W.suggest ? anchored(t, W) : []).find((c) => c.name === L) || {}).t; if (now == null) return;
+  const i = Math.max(0, d.findIndex((v) => v >= now - 0.01)), j = Math.max(0, Math.min(d.length - 1, i + dir * (big ? 8 : 1)));
   if (j === i) return toast(dir > 0 ? 'End of the track' : 'Start of the track');
-  const lo = Math.min(d[i], d[j]), hi = Math.max(d[i], d[j]);
-  const drops = (W.suggest.drops || []).map((x) => x.t).filter((x) => x > lo + 0.5 && x < hi - 0.5).sort((a, b) => dir > 0 ? a - b : b - a);
-  const nx = drops.length ? drops[0] : d[j];
+  let nx = d[j];
+  if (big && W.suggest) { const lo = Math.min(d[i], d[j]), hi = Math.max(d[i], d[j]); const st = (W.suggest.drops || []).map((x) => x.t).filter((x) => x > lo + 0.5 && x < hi - 0.5).sort((a, b) => dir > 0 ? a - b : b - a); if (st.length) nx = st[0]; }
+  if (real) return setCue(L, nx);
   SOVR.set(t.id, {...(SOVR.get(t.id) || {}), [L]:nx}); drawWave(); renderCueBtns();
 }
 function snapBeat(t) {   // nearest beat on rekordbox's grid (quantize)
@@ -1355,7 +1373,27 @@ wb.addEventListener('mousemove', (e) => {
                          : fmtTime(t) + (bar ? ' · bar ' + bar : '') + (ph ? ' · ' + ph.name : ''); drawWave();
 });
 wb.addEventListener('mouseleave', () => { hoverX = null; $('#wtip').style.display = 'none'; drawWave(); });
+let DRAG = null, dragged = false;   // dragging a cue flag on the waveform
+wb.addEventListener('mousedown', (e) => {
+  if (e.button !== 0 || !waveId || !W || W.error) return;
+  const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur, x = e.clientX - r.left;
+  const near = cueMarks().filter((c) => c.kind !== 'memory').sort((a, b) => Math.abs(a.t / dur * r.width - x) - Math.abs(b.t / dur * r.width - x))[0];
+  if (!near || Math.abs(near.t / dur * r.width - x) > 7) return;
+  DRAG = {id:waveId, name:near.name, t:near.t, x0:e.clientX}; dragged = false; e.preventDefault();
+});
+document.addEventListener('mousemove', (e) => {
+  if (!DRAG) return; const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur;
+  if (Math.abs(e.clientX - DRAG.x0) > 3) dragged = true; if (!dragged) return;
+  DRAG.t = snapBeat(Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur))); drawWave();
+  const tip = $('#wtip'); tip.style.display = 'block'; tip.textContent = 'Cue ' + DRAG.name + ' → ' + fmtTime(DRAG.t);
+});
+document.addEventListener('mouseup', () => {
+  if (!DRAG) return; const d = DRAG; DRAG = null;
+  if (dragged && d.id === waveId) setCue(d.name, d.t); else drawWave();
+  setTimeout(() => { dragged = false; }, 0);
+});
 wb.addEventListener('click', (e) => {
+  if (dragged) return;
   if (!waveId) return; const r = wb.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * (waveDur() || (W && W.dur) || 0);
   if (waveId !== playingId) playTrack(waveId, t); else { audio.currentTime = t; if (audio.paused) audio.play(); }
 });

@@ -139,12 +139,12 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 | Small grey tick at the top | Memory cue |
 
 **Cue buttons A B C D** (above the 16-bar buttons):
-- A cue that exists shows its time. Click it to play from there; hover for **×** to remove it.
-- A suggested cue is dashed. Click to play from it; hover for **✓** to keep it, and for B and D **‹ ›** to move it 8 bars earlier / later, stopping at any drop on the way (A and C follow, 32 bars before).
+- A cue that exists shows its time. Click it to play from there; hover for **×** to remove it. **‹ ›** on either side move it 1 bar (⇧-click: 8 bars, stopping at a drop).
+- A suggested cue is dashed. Not playing: click to preview it. Playing: click to set the cue right where you are instead. Hover for **✓** to keep the suggestion; **‹ ›** move it like a real cue (moving B or D brings A or C along, 32 bars before).
 - An empty one is grey: click it while the track plays to set that cue at the playhead.
 - **✓** at the end keeps all suggested cues in one go.
 
-**Also:** right-click the waveform to set, move or remove A–D right there, or **⌥A–⌥D** to set them at the playhead. Everything snaps to the nearest beat.
+**On the waveform:** drag any cue flag to move it (snaps to the beat). Right-click the waveform to set, move or remove A–D right there, or **⌥A–⌥D** to set them at the playhead. Everything snaps to the nearest beat.
 
 **How suggestions work.** For every letter the track doesn't have yet. If it already has some cues, the suggestions fit around them: with your A set, B is the first drop after it; with B set, A is 32 bars before; D is the big drop after B and C 32 bars before D. Your cues are never moved, and a suggestion that would land out of order is left out.
 - **D** = the big drop: the strongest drop after the biggest breakdown. **C** = 32 bars before it.
