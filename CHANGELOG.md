@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.20.0 (Nov 24, 2026)
 - Sync to rekordbox: the Write N changes button is also at the top, so you don't have to scroll past a long list.
 - In a playlist, taking the selected track out of it from the tag panel (playlist buttons or × in "In:") keeps it on screen, dimmed and marked "removed from this playlist", until you move to another track. ⌫ and right-click "Remove from…" still jump to the next track.
 - Double-click the track name in the player to open the playing track in the tag panel.
