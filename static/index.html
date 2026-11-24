@@ -63,7 +63,8 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .vfield{position:relative;display:flex;flex-direction:column;gap:6px}
 #vsug{position:absolute;top:100%;left:0;right:0;margin-top:4px;z-index:20;max-height:300px;overflow:auto;background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:4px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .crow{display:flex;gap:8px;align-items:flex-start;margin-top:8px}
-.crl{flex:none;width:48px;padding-top:6px;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow.ontrack .crl{color:var(--text2)}
+.crl{flex:none;width:62px;padding-top:6px;font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crow .chips{margin:0;flex:1;min-width:0}
 .lab .lnk{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--text2);font-size:12px;cursor:pointer;padding:0}.lab .lnk:hover{color:var(--text)}
 .golink{background:none;border:0;padding:0;color:var(--text2);font:inherit;text-decoration:underline;text-decoration-color:#3A3F4A;text-underline-offset:2px;cursor:pointer}.golink:hover{color:var(--text);text-decoration-color:var(--text)}
@@ -723,7 +724,7 @@ function suggestPl(t) {
   return out.sort((a, b) => b.score - a.score).slice(0, 3);
 }
 function state(ts, fn) { const n = ts.filter(fn).length; return n === 0 ? '' : n === ts.length ? 'on' : 'part'; }
-let panelFor = null;
+let panelFor = null, noteOpen = null;
 function renderPanel() {
   const ts = sel(); const P = $('#panel'); syncWave();
   const shown = ts.map((t) => t.id).join(','); if (shown !== panelFor) { panelFor = shown; P.scrollTop = 0; }
@@ -777,11 +778,11 @@ function renderPanel() {
   const rows = [['Top', on.top ? take(ok(allWords().filter((w) => w.n > 0).map((w) => w.word)), 14) : [], 'Your most used words'],
                 ['Genre', on.genre ? take(ok(gw.words || []), 14) : [], gw.closest ? 'Closest genre with enough tagged tracks: ' + gw.label : (gname ? 'Most used on your ' + gname + ' tracks' : '')],
                 ['Recent', on.recent ? take((L.settings.recentWords || []).filter((w) => !hiddenWord(w, true)), 14) : [], 'Words you added most recently']];
-  const own = custom.filter((w) => !hiddenWord(w, true)).slice(0, 20); if (own.length) rows.push(['Track', own, 'Already in this track’s comment']);
-  for (const [lab, words, tip] of rows) if (words.length) h += `<div class="crow${lab === 'Track' ? ' all' : ''}"><span class="crl" title="${esc(tip || '')}">${esc(lab)}</span><div class="chips">${words.map(chip).join('')}</div></div>`;
+  rows.unshift(['On track', custom, 'Every word in this track’s comment now. Click one to remove it.']);   // always first, always complete
+  for (const [lab, words, tip] of rows) if (words.length || lab === 'On track') h += `<div class="crow${lab === 'On track' ? ' all ontrack' : ''}"><span class="crl" title="${esc(tip || '')}">${esc(lab)}</span><div class="chips">${words.length ? words.map(chip).join('') : `<span class="help" style="padding-top:5px">No words yet · click one below or press ${esc(keyLabel('addword') || 'C')}</span>`}</div></div>`;
   if (one) {
     const pc = parseComment(one.comment);
-    h += `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>`;
+    h += pc.note || noteOpen === one.id ? `<label class="field">Note<input id="note" value="${esc(pc.note)}" placeholder="Mix notes, where it works"></label>` : `<button class="golink" id="opennote" style="margin-top:10px">+ note</button>`;
   }
   h += `</div>`;
   P.innerHTML = h;
@@ -790,11 +791,11 @@ function renderPanel() {
   const seenW = new Set();
   P.querySelectorAll('.crow').forEach((r) => {
     const c = r.querySelector('.chips'), all = r.classList.contains('all');
-    for (const x of [...c.children]) if (seenW.has(x.dataset.vibe.toLowerCase())) x.remove();
+    for (const x of [...c.children]) if (x.dataset.vibe && seenW.has(x.dataset.vibe.toLowerCase())) x.remove();
     const top = c.firstElementChild ? c.firstElementChild.offsetTop : 0;
     let full = false;
-    for (const x of [...c.children]) { if (!all && (full || x.offsetTop > top + 2)) { full = true; x.remove(); } else seenW.add(x.dataset.vibe.toLowerCase()); }
-    if (!c.children.length) r.remove();
+    for (const x of [...c.children]) { if (!x.dataset.vibe) continue; if (!all && (full || x.offsetTop > top + 2)) { full = true; x.remove(); } else seenW.add(x.dataset.vibe.toLowerCase()); }
+    if (!c.children.length && !r.classList.contains('ontrack')) r.remove();
   });
   renderCues();
 }
@@ -923,6 +924,7 @@ $('#panel').addEventListener('click', (e) => {
   if (e.target.closest('#undel')) return edit(sel().map((t) => ({id:t.id, field:'remove', value:false})), 'Kept');
   if (e.target.closest('#dupkeep')) { const t = sel()[0]; DUPKEEP.set(DUP().key.get(t.id), t.id); renderRows(); return renderPanel(); }
   if (e.target.closest('#dupclean')) { const t = sel()[0], p = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); if (p) return cleanDupes([p]).then(() => { renderNav(); }); }
+  if (e.target.closest('#opennote')) { noteOpen = sel()[0].id; renderPanel(); const n = $('#note'); if (n) n.focus(); return; }
   const ux = e.target.closest('[data-unpl]'); if (ux) return removeFromPl(sel(), ux.dataset.unpl);
   const gl = e.target.closest('[data-goto]'); if (gl) return goPlaylist(gl.dataset.goto);
   if (e.target.closest('#googlegenre')) return googleGenre();
@@ -1458,7 +1460,7 @@ act('picker', 'Playlists', 'Any playlist (search / create)', ['P'], openPicker);
 act('genre', 'Tagging', 'Change genre', ['G'], () => { if (sel().length) openGenrePicker(sel()); else toast('Select a track first'); });
 act('googlegenre', 'Tagging', 'Google the genre', [], googleGenre);
 act('addword', 'Tagging', 'Add a comment word', ['C'], openAddWord);
-act('note', 'Tagging', 'Comment note', [], () => { const n = $('#note'); if (n) n.focus(); });
+act('note', 'Tagging', 'Comment note', [], () => { if (!$('#note') && sel().length === 1) { noteOpen = sel()[0].id; renderPanel(); } const n = $('#note'); if (n) n.focus(); });
 
 const CUSTOM_TYPES = {
   playlist: (c) => ({label:'Add / remove: ' + plName(c.pl), fn:() => togglePl(c.pl)}),

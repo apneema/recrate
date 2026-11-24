@@ -99,9 +99,10 @@ Sets rekordbox's star rating: ★ opener / chill, ★★★ solid groove, ★★
 
 ### Comment
 rekordbox's comment field, kept tidy as a list of words, plus an optional free-text note: `Trippy; Vocals | great 2nd drop`.
-- Word rows: **Top** (your most used), **Genre** (most used on this genre; for a rare genre, the closest genre by name), **Recent** (words you added last), **Track** (anything else already on this track). Click a word to add or remove it.
+- **On track** (first row): every word in the track's comment right now. Click one to remove it.
+- Suggestions below it: **Top** (your most used), **Genre** (most used on this genre; for a rare genre, the closest genre by name), **Recent** (words you added last). Click to add.
 - **C** adds any word: type it, Enter. If it already exists in any capitalisation, your existing spelling is used, so words don't get duplicated. ↑↓ picks one of your words instead.
-- **Note**: free text after the words. Give it a key in Settings if you want one.
+- **Note**: free text after the words. Click **+ note** to add one (it stays open once the track has a note). Give it a key in Settings if you want one.
 - Settings → **Comment words** controls which rows show and which words are never suggested (e.g. `320kbps`). Words that are exactly a genre name are kept out of Top and Genre.
 
 ---
