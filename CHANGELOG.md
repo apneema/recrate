@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- ✓ to the right of the cue buttons keeps all suggested cues in one click (greyed out when there are none). ⌘Z undoes.
 - Fix: a word you add with C that's also a genre name (e.g. "Indie") now shows on the track and in Recent. Genre-name hiding only applies to the Top and Genre suggestion rows; your own hidden-words list still hides everywhere.
 
 ## 1.17.0 (Nov 23, 2026)
