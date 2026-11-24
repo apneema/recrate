@@ -692,8 +692,8 @@ function renderPanel() {
   const ok = (list) => list.filter((w) => !hiddenWord(w)), on = WS().rows;
   const rows = [['Top', on.top ? take(ok(allWords().filter((w) => w.n > 0).map((w) => w.word)), 14) : [], 'Your most used words'],
                 ['Genre', on.genre ? take(ok(gw.words || []), 14) : [], gw.closest ? 'Closest genre with enough tagged tracks: ' + gw.label : (gname ? 'Most used on your ' + gname + ' tracks' : '')],
-                ['Recent', on.recent ? take(ok(L.settings.recentWords || []), 14) : [], 'Words you added most recently']];
-  const own = custom.filter((w) => !hiddenWord(w)).slice(0, 20); if (own.length) rows.push(['Track', own, 'Already in this track’s comment']);
+                ['Recent', on.recent ? take((L.settings.recentWords || []).filter((w) => !hiddenWord(w, true)), 14) : [], 'Words you added most recently']];
+  const own = custom.filter((w) => !hiddenWord(w, true)).slice(0, 20); if (own.length) rows.push(['Track', own, 'Already in this track’s comment']);
   for (const [lab, words, tip] of rows) if (words.length) h += `<div class="crow${lab === 'Track' ? ' all' : ''}"><span class="crl" title="${esc(tip || '')}">${esc(lab)}</span><div class="chips">${words.map(chip).join('')}</div></div>`;
   if (one) {
     const pc = parseComment(one.comment);
@@ -891,9 +891,9 @@ let WORDS = null;
 const WS = () => { const w = L.settings.words || {}; return {hidden:w.hidden || ['320kbps'], hideGenres:w.hideGenres !== false, rows:Object.assign({top:true, genre:true, recent:true}, w.rows || {})}; };
 let GN = null;
 const genreNames = () => GN || (GN = new Set(L.tracks.map((t) => (t.genre || '').trim().toLowerCase()).filter(Boolean)));
-function hiddenWord(w) {
+function hiddenWord(w, manualOnly) {   // manualOnly: just your hidden-words list, not genre names
   const s = WS(), k = (w || '').trim().toLowerCase();
-  return s.hidden.some((x) => x.toLowerCase() === k) || (s.hideGenres && genreNames().has(k));
+  return s.hidden.some((x) => x.toLowerCase() === k) || (!manualOnly && s.hideGenres && genreNames().has(k));
 }
 function allWords() {
   if (WORDS) return WORDS;
