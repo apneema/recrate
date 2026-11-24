@@ -161,6 +161,8 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 - These all combine with each other and with whatever is selected in the sidebar.
 - **Duplicates**: see [Duplicates and deleting](#duplicates-and-deleting).
 - **Missing files**: tracks whose file isn't where rekordbox expects. If a whole drive is unplugged you'll see one *"isn't connected"* note instead.
+  - **Find missing files…** (top of that list) searches `~/Music` and every plugged-in drive by file name. *Same name + size* is ticked for you; *same name, check it* (e.g. re-encoded) is yours to tick; anything not found is listed. Relinks are pending until Sync, which puts the new location into rekordbox (and its analysis files), so the track stops being missing there too and keeps its cues, playlists and tags.
+  - The very first time, it relinks **one** track as a test. After Sync, open rekordbox, check that track plays, and click **Yes, it works**. After that it does all the ones you tick.
 
 ---
 

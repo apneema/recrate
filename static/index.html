@@ -76,6 +76,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .dupbox{border:1px solid #3A3F4A;border-radius:8px;padding:10px}
 .dprow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}.dprow .dpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dprow.keep .dpt{color:var(--text)}
 .dpg{border-bottom:1px solid var(--line);padding:6px 0}
+.mrow{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.mrow select{max-width:100%;background:var(--field);color:var(--text);border:1px solid #3A3F4A;border-radius:4px}
 .ffilt{position:relative}.fbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);font-size:13px;white-space:nowrap;cursor:pointer}.fbtn.on{border-color:var(--text);color:var(--text)}
 #fdrop{position:absolute;top:32px;left:0;z-index:25;width:340px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .frow{display:flex;gap:6px;align-items:center;color:var(--muted)}.frow input{width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
@@ -222,7 +223,7 @@ button.navh:hover{color:var(--text2)}
   <div class="body">
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
-      <div class="toolbar"><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
+      <div class="toolbar"><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><button class="btn" id="findmiss" hidden>Find missing files…</button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
       <div class="cols" role="row">
         <span></span>
         <button data-sort="title">Track</button><button data-sort="genre">Genre</button><button data-sort="bpm">BPM</button><button data-sort="key">Key</button><button data-sort="stars">Stars</button><button data-sort="added">Added</button><span>Playlists</span><button data-sort="comment">Comment</button>
@@ -354,7 +355,7 @@ async function api(path, body) {
 async function load(reload) {
   WORDS = null; GW = new Map(); GN = null; DUPS = null;
   L = await api('/api/library' + (reload ? '?reload=1' : ''));
-  byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null; MISSING = new Set((L.files || {}).missing || []);
+  byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null; MISSING = new Set(((L.files || {}).missing || []).filter((id) => !(byId.get(id) || {pending:[]}).pending.includes('path')));
   for (const id of [...selected]) if (!byId.has(id)) selected.delete(id);
   if (cursor && !byId.has(cursor)) cursor = null;
   setStatus(L);
@@ -486,6 +487,44 @@ function drawFilters() {
 }
 const applyFilters = () => { paintFilterBtn(); refilter(); drawFilters(); };
 $('#dupall').addEventListener('click', reviewDupes);
+$('#findmiss').addEventListener('click', findMissing);
+const shortPath = (p) => (p || '').replace(/^\/Users\/[^/]+/, '~').replace(/^\/Volumes\//, '');
+async function findMissing() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="dlg" role="dialog" aria-label="Find missing files" style="max-width:820px"><div class="hd"><h2>Find missing files</h2><div class="help">Searching ~/Music and your plugged-in drives for ${MISSING.size} missing track${MISSING.size === 1 ? '' : 's'}… this can take a minute.</div></div></div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove(); m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  let r; try { r = await api('/api/findmissing', {ids:[...MISSING]}); } catch (e) { m.querySelector('.help').textContent = 'Search failed: ' + e.message; return; }
+  const test = !L.settings.relinkTested;
+  const pick = new Map(r.matches.filter((x) => x.kind === 'sure').map((x) => [x.id, x.new]));
+  const draw = () => {
+    const n = pick.size;
+    let h = `<div class="hd"><h2>Find missing files</h2><div class="help">Looked through ${r.scanned.toLocaleString()} audio files in ${r.roots.map(shortPath).map(esc).join(', ')} (${r.seconds}s)${r.cut_short ? ' · stopped early, it was taking too long' : ''}. Found ${r.matches.length} of ${r.matches.length + r.unmatched.length}.</div></div>`;
+    if (test) h += `<div class="sec delbar" style="background:#1E2A44;color:var(--text)">First time: DJ Library relinks <b>one</b> track as a test. After you Sync, check it in rekordbox; once you confirm it works, the rest unlock.</div>`;
+    h += `<div class="sec" style="max-height:52vh;overflow:auto">`;
+    for (const x of r.matches) {
+      const on = pick.has(x.id), opts = x.options.length > 1 ? `<select data-opt="${esc(x.id)}">${x.options.map((o) => `<option value="${esc(o)}"${o === (pick.get(x.id) || x.new) ? ' selected' : ''}>${esc(shortPath(o))}</option>`).join('')}</select>` : `<span class="mono">${esc(shortPath(x.new))}</span>`;
+      h += `<label class="mrow"><input type="checkbox" data-m="${esc(x.id)}"${on ? ' checked' : ''}><span><b>${esc(x.artist)} – ${esc(x.title)}</b> <span class="dupb${x.kind === 'sure' ? ' keep' : ''}">${x.kind === 'sure' ? 'same name + size' : 'same name, check it'}</span><br><span class="help">was ${esc(shortPath(x.old))}</span><br><span class="help">now </span>${opts}</span></label>`;
+    }
+    if (r.unmatched.length) h += `<div class="navh" style="padding:12px 0 4px">Not found (${r.unmatched.length})</div>` + r.unmatched.slice(0, 200).map((x) => `<div class="help">${esc(x.artist)} – ${esc(x.title)} · ${esc(shortPath(x.old))}</div>`).join('');
+    h += `</div><div class="ft"><span class="help">${test ? 'Test mode: the first ticked track only.' : 'Pending until Sync. ⌘Z undoes.'}</span><span style="flex:1"></span><button class="btn" id="mno">Cancel</button><button class="btn primary" id="mok" ${n ? '' : 'disabled'}>${test ? 'Relink 1 track as a test' : 'Relink ' + n + ' track' + (n === 1 ? '' : 's')}</button></div>`;
+    m.querySelector('.dlg').innerHTML = h;
+  };
+  m.addEventListener('change', (e) => {
+    const c = e.target.closest('[data-m]'); if (c) { const x = r.matches.find((y) => y.id === c.dataset.m); c.checked ? pick.set(x.id, x.new) : pick.delete(x.id); }
+    const o = e.target.closest('[data-opt]'); if (o) pick.set(o.dataset.opt, o.value);
+    draw();
+  });
+  m.addEventListener('click', async (e) => {
+    if (e.target.id === 'mno') return close();
+    if (e.target.id !== 'mok') return;
+    let ids = [...pick.keys()]; if (test) ids = ids.slice(0, 1);
+    close();
+    await edit(ids.map((id) => ({id, field:'path', value:pick.get(id)})), (test ? 'Test relink: ' + byId.get(ids[0]).title + '. Sync, then check it in rekordbox' : 'Relinking ' + ids.length + ' track' + (ids.length === 1 ? '' : 's') + ' on Sync') + ' · ⌘Z undoes');
+    for (const id of ids) MISSING.delete(id); renderNav(); refilter();
+  });
+  draw();
+}
 $('#fbtn').addEventListener('click', () => { const d = $('#fdrop'); d.hidden = !d.hidden; $('#fbtn').setAttribute('aria-expanded', String(!d.hidden)); if (!d.hidden) drawFilters(); });
 $('#fdrop').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -514,6 +553,7 @@ function refilter() {
   if (keyF.size) ts = ts.filter((t) => keyF.has(camelot(t.key)));
   if (genreF.size) ts = ts.filter((t) => genreF.has(t.genre || ''));
   if (q) ts = ts.filter((t) => (t.title + ' ' + t.artist + ' ' + t.label + ' ' + t.comment + ' ' + t.genre).toLowerCase().includes(q));
+  $('#findmiss').hidden = filter.kind !== 'missing' || !MISSING.size;
   $('#dupall').hidden = filter.kind !== 'dupes' || !DUP().removable; $('#dupall').textContent = 'Clean up ' + DUP().removable + ' duplicate group' + (DUP().removable === 1 ? '' : 's') + '…';
   if (sortBy.key) {
     const k = sortBy.key, d = sortBy.dir;
@@ -1650,8 +1690,8 @@ async function openSync() {
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
   let pv; try { pv = await api('/api/sync/preview'); } catch (e) { m.querySelector('.help').textContent = 'Error: ' + e.message; return; }
   const choices = {};
-  const fmt = (f, v) => f === 'remove' ? (v ? 'remove + file to Trash' : 'keep') : f.startsWith('cue:') ? (v == null ? 'none' : fmtTime(v)) : f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
-  const fname = (c) => c.field === 'remove' ? 'Delete' : c.field.startsWith('cue:') ? 'Cue ' + c.field.slice(4) : ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
+  const fmt = (f, v) => f === 'path' ? shortPath(v) : f === 'remove' ? (v ? 'remove + file to Trash' : 'keep') : f.startsWith('cue:') ? (v == null ? 'none' : fmtTime(v)) : f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
+  const fname = (c) => c.field === 'path' ? 'File location' : c.field === 'remove' ? 'Delete' : c.field.startsWith('cue:') ? 'Cue ' + c.field.slice(4) : ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
   const dot = (c) => c.field === 'color' && moodOf(c.to) ? `<span class="sw" style="background:${moodOf(c.to).hex}"></span>` : '';
   const draw = () => {
     const n = (f) => pv.changes.filter((c) => f(c.field)).length;
@@ -1661,7 +1701,7 @@ async function openSync() {
     h += `<div class="sec" style="display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
       <div><span class="dot" style="background:${rbOpen ? '#FF9A2E' : '#3CCB5A'}"></span><b>${rbOpen ? 'rekordbox is open' : 'rekordbox is closed'}</b><div class="help">${rbOpen ? 'Quit rekordbox, then check again' : 'Safe to write'}</div></div>
       <div><span class="dot" style="background:#3CCB5A"></span><b>Backup first</b><div class="help">master.db copy in ~/Music/rb_backups, last 10 kept</div></div></div>`;
-    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div><div><b>${n((f) => ['title', 'artist', 'genre'].includes(f))}</b>titles / artists / genres</div><div><b>${n((f) => f.startsWith('cue:'))}</b>cues</div><div><b>${n((f) => f === 'remove')}</b>deletes</div></div></div>`;
+    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div><div><b>${n((f) => ['title', 'artist', 'genre'].includes(f))}</b>titles / artists / genres</div><div><b>${n((f) => f.startsWith('cue:'))}</b>cues</div><div><b>${n((f) => f === 'remove')}</b>deletes</div><div><b>${n((f) => f === 'path')}</b>relinks</div></div></div>`;
     if (pv.conflicts.length) {
       h += `<div class="sec"><div class="navh" style="padding:0 0 8px;color:var(--warn)">Changed in both places: pick one</div>`;
       for (const c of pv.conflicts) { const ch = choices[c.key] || 'app';
@@ -1695,6 +1735,8 @@ async function openSync() {
           <p class="help">File tags updated on ${r.files.ok} track${r.files.ok === 1 ? '' : 's'}.${r.backup ? '<br>Backup: ' + esc(r.backup) : ''}</p>
           ${probs.length ? '<p style="color:var(--warn)">Couldn’t update these files (rekordbox is still updated):</p>' + probs.map((p) => `<div class="help">${esc(p.title)}: ${esc(p.result)}</div>`).join('') : ''}</div>
           <div class="ft"><span style="flex:1"></span><button class="btn primary" id="done">Done</button></div>`;
+        if (r.relinked && r.relinked.length && !L.settings.relinkTested) { const box = document.createElement('div'); box.className = 'sec'; box.innerHTML = `<div class="delbar" style="background:#1E2A44;color:var(--text)"><b>Relink test:</b> open rekordbox and check “${esc(r.relinked[0])}” is no longer missing and plays. Did it work? <button class="btn" id="rlyes">Yes, it works</button> <button class="btn" id="rlno">No</button></div>`; m.querySelector('.dlg').insertBefore(box, m.querySelector('.dlg .ft') || null);
+          box.addEventListener('click', async (ev) => { if (ev.target.id === 'rlyes') { L.settings.relinkTested = true; await saveSettings({relinkTested:true}); box.innerHTML = '<div class="help">Great: Find missing files now relinks everything you tick.</div>'; } else if (ev.target.id === 'rlno') box.innerHTML = '<div class="help">Tell Claude what rekordbox shows. To undo it, restore the backup listed above (manual → Troubleshooting).</div>'; }); }
         history = [];
         m.querySelector('#done').onclick = close;
         await load(false);

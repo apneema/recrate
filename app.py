@@ -306,6 +306,8 @@ def write_to_rekordbox(changes, new_playlists):
                 c.GenreID = named(db, "genre", v)
             elif f.startswith("cue:"):
                 write_cue(db, fmt, c, f[4:], v)
+            elif f == "path":
+                db.update_content_path(c, v, save=True, check_path=True, commit=False)   # also fixes the path in its analysis files
             elif f.startswith("pl:"):
                 pid = created.get(f[3:], f[3:])
                 song = db.get_playlist_songs(PlaylistID=pid, ContentID=c.ID).first()
@@ -711,7 +713,7 @@ class State:
         for e in edits:
             tid, f, v = str(e["id"]), e["field"], e["value"]
             cue = re.fullmatch(r"cue:[A-H]", f)
-            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre", "remove") or f.startswith("pl:") or cue):
+            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre", "remove", "path") or f.startswith("pl:") or cue):
                 continue
             if f == "color":
                 v = int(v or 0)
@@ -723,6 +725,10 @@ class State:
                 v = None if v is None else max(0.0, round(float(v), 3))
             elif f == "remove":
                 v = bool(v)
+            elif f == "path":
+                v = str(v or "")
+                if not os.path.isfile(v):
+                    continue
             elif f in ("title", "artist", "genre"):
                 v = " ".join(str(v or "").split())[:300]
                 if f == "title" and not v:
@@ -782,6 +788,7 @@ class State:
             write_to_rekordbox([{"id": c["id"], "field": c["field"], "value": c["to"]} for c in todo],
                                self.pending["new_playlists"])
             gone = {c["id"] for c in todo if c["field"] == "remove" and c["to"]}
+            report["relinked"] = [self.view(c["id"])["title"] for c in todo if c["field"] == "path"]
             report["removed"], report["trash"] = len(gone), {"ok": 0, "problems": []}
             for tid in gone:
                 v = self.view(tid)
@@ -792,7 +799,7 @@ class State:
                     report["trash"]["problems"].append({"title": v["title"], "result": res})
             by_track = {}
             for c in todo:
-                if c["id"] not in gone and not c["field"].startswith(("pl:", "cue:", "remove")):
+                if c["id"] not in gone and not c["field"].startswith(("pl:", "cue:", "remove", "path")):
                     by_track.setdefault(c["id"], set()).add(c["field"])
             for tid, fields in by_track.items():
                 v = self.view(tid)
@@ -827,6 +834,45 @@ def file_status(tracks):
         else:
             missing.append(tid)
     return {"missing": missing, "offline": offline}
+
+
+AUDIO_EXT = {".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a", ".aac", ".alac", ".ogg", ".wma"}
+
+
+def find_missing(tracks, missing_ids, roots=None, limit_s=90):
+    """Look for missing tracks' files by name (and size) under ~/Music and every plugged-in drive."""
+    start = time.time()
+    roots = roots or [str(Path.home() / "Music")] + [str(p) for p in Path("/Volumes").glob("*")
+                                                    if p.is_dir() and not p.is_symlink() and p.name not in ("Macintosh HD", "Recovery")]
+    skip = {"Library", ".Trashes", ".Spotlight-V100", ".fseventsd", "node_modules", ".git", "rb_backups", "PIONEER", "Contents"}
+    by_name, scanned, cut = {}, 0, False
+    for root in roots:
+        for dirpath, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if not d.startswith(".") and d not in skip]
+            for fn in files:
+                if os.path.splitext(fn)[1].lower() in AUDIO_EXT:
+                    by_name.setdefault(fn.lower(), []).append(os.path.join(dirpath, fn))
+                    scanned += 1
+            if time.time() - start > limit_s:
+                cut = True
+                break
+        if cut:
+            break
+    out, unmatched = [], []
+    for tid in missing_ids:
+        t = tracks.get(tid)
+        if not t:
+            continue
+        cands = [p for p in by_name.get(os.path.basename(t["path"]).lower(), []) if p != t["path"]]
+        if not cands:
+            unmatched.append({"id": tid, "title": t["title"], "artist": t["artist"], "old": t["path"]})
+            continue
+        sized = [p for p in cands if t.get("size") and os.path.getsize(p) == t["size"]]
+        best = sized or cands
+        out.append({"id": tid, "title": t["title"], "artist": t["artist"], "old": t["path"], "new": best[0],
+                    "kind": "sure" if len(sized) == 1 else "likely", "options": best[:5]})
+    return {"matches": out, "unmatched": unmatched, "scanned": scanned, "roots": roots,
+            "seconds": round(time.time() - start, 1), "cut_short": cut}
 
 
 def file_problem(path):
@@ -918,6 +964,9 @@ class Handler(BaseHTTPRequestHandler):
             b = self._body()
             if u.path == "/api/cuecheck":   # slow (reads analysis files), so outside the lock
                 return self._json(cue_check(S.tracks, int(b.get("limit", 400))))
+            if u.path == "/api/findmissing":   # slow (walks your folders), so outside the lock
+                ids = [str(x) for x in b.get("ids", [])] or file_status(S.tracks)["missing"]
+                return self._json(find_missing(S.tracks, ids, b.get("roots") or None))
             with S.lock:
                 if u.path == "/api/edit":
                     self._json({"tracks": S.edit(b.get("edits", [])), "pending": S.pending_count()})
@@ -936,6 +985,8 @@ class Handler(BaseHTTPRequestHandler):
                                                 "vol": max(0.0, min(1.0, float(pl.get("vol", 1))))}
                     if b.get("cueRule") in ("classic", "smart-first", "smart-best"):
                         S.settings["cueRule"] = CUE_RULE["rule"] = b["cueRule"]
+                    if "relinkTested" in b:
+                        S.settings["relinkTested"] = bool(b["relinkTested"])
                     if "recentDays" in b:
                         S.settings["recentDays"] = max(1, min(365, int(b["recentDays"] or 30)))
                     if "keys" in b and isinstance(b["keys"], dict):
@@ -983,6 +1034,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _audio(self, tid):
         t = self.state.tracks.get(tid)
+        if t is not None and tid in self.state.pending["tracks"] and "path" in self.state.pending["tracks"][tid]:
+            t = dict(t, path=self.state.pending["tracks"][tid]["path"]["value"])
         if not t:
             return self._json({"error": "unknown track"}, 404)
         problem = file_problem(t["path"])

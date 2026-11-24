@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- Find missing files (Missing files view): searches ~/Music and every plugged-in drive for each missing track's file by name; same name + size is ticked, same name with a different size is offered to check, the rest are listed as not found. On Sync the new location goes into rekordbox (database and analysis files), so the track is found there too, keeping its cues, playlists and tags. It plays from the new spot right away.
+- The first relink is a one-track test: after Sync, check it in rekordbox and confirm; then it relinks everything you tick.
+
 ## 1.19.0 (Nov 23, 2026)
 - ‹ › on suggested B and D move 8 bars per click anywhere in the track (a detected drop on the way is a stop), instead of only jumping between detected drops.
 - Comment: new first row "On track" always shows every word in the track's comment (including genre names and hidden words), click to remove. Top / Genre / Recent only suggest words the track doesn't have. Note collapses to "+ note" unless the track has one.
