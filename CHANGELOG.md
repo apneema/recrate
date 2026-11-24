@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.19.0 (Nov 23, 2026)
 - ‹ › on suggested B and D move 8 bars per click anywhere in the track (a detected drop on the way is a stop), instead of only jumping between detected drops.
 - Comment: new first row "On track" always shows every word in the track's comment (including genre names and hidden words), click to remove. Top / Genre / Recent only suggest words the track doesn't have. Note collapses to "+ note" unless the track has one.
 - Suggested cues now also show on tracks that already have some cues: only the missing letters, fitted around yours (A set → B = the first drop after it; B set → A 32 bars before; D = the big drop after B; C 32 bars before D). Your cues are never moved, and a suggestion that would break A ≤ B ≤ C ≤ D is left out. ‹ ›, the ✓ buttons and "start at cue B" use them too.
