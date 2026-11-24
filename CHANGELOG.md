@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- Clean up words (sidebar): finds comment words that look like the same thing (capitals, spaces, dashes, singular/plural, likely typos), you pick the spelling to keep and merge it on every track. Likely typos start unticked so you check them first. Also a list of every word with Rename and Remove (everywhere). Pending until Sync, undoable.
+- The highlighted choice in pickers (Add a word, genre, playlists, menus) is much easier to see.
 - Settings: changes are a draft until you click Save changes; Cancel (or Esc / clicking outside) asks before throwing them away.
 - Giving a shortcut a key that's already used asks first ("1 is already used by Mood: Romantic…"). An action left without a key is marked red with !.
 - Auto-play button is icon-only.

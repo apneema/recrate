@@ -78,6 +78,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .dpg{border-bottom:1px solid var(--line);padding:6px 0}
 .mrow{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.mrow select{max-width:100%;background:var(--field);color:var(--text);border:1px solid #3A3F4A;border-radius:4px}
 .krow.nokey>span:first-child{color:#FF8A80}.bang{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#F0443A;color:#fff;font-size:11px;margin-right:6px}
+.wgrp{display:grid;grid-template-columns:24px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.wgrp.off{opacity:.45}
+.wopts{display:flex;flex-wrap:wrap;gap:6px}.wopt{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #3A3F4A;border-radius:14px;font-size:13px;cursor:pointer}.wopt.keep{border-color:#3CCB5A;background:#1F3A26;color:#fff}.wopt input{margin:0}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 16px}.wrow{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;font-size:13px;padding:3px 0}
 .ffilt{position:relative}.fbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);font-size:13px;white-space:nowrap;cursor:pointer}.fbtn.on{border-color:var(--text);color:var(--text)}
 #fdrop{position:absolute;top:32px;left:0;z-index:25;width:340px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .frow{display:flex;gap:6px;align-items:center;color:var(--muted)}.frow input{width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
@@ -86,7 +89,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .offl{padding:4px 10px;color:var(--warn)}
 #vol{width:80px;accent-color:var(--text)}
 .gopt{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--text);font-size:13px;text-align:left;cursor:pointer}
-.gopt.hl{background:var(--field)}.gopt .bx{width:14px;height:14px;flex:none;border:1px solid #6B7080;border-radius:3px;display:grid;place-items:center;font-size:10px}
+.gopt.hl,.gopt:hover{background:#2A3A5E;color:#fff;box-shadow:inset 3px 0 0 #6E9BFF}.gopt.hl .gc,.gopt:hover .gc{color:#C9D6FF}.gopt .bx{width:14px;height:14px;flex:none;border:1px solid #6B7080;border-radius:3px;display:grid;place-items:center;font-size:10px}
 .gopt.sel .bx{background:var(--text);border-color:var(--text);color:var(--panel2)}.gopt .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gopt .gc{color:var(--faint);font-size:12px}
 .gopt.none .gn{font-style:italic;color:var(--muted)}
 .meta{cursor:text;border-radius:4px;margin-left:-4px;padding:0 4px}.meta:hover{background:var(--field)}
@@ -175,7 +178,7 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .conf{border:1px solid #5A3A14;background:#1E1912;border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
 .picker input{width:100%;height:40px;border-radius:8px;border:1px solid #3A3F4A;background:var(--field);padding:0 12px}
 .pick{display:flex;align-items:center;gap:10px;width:100%;height:36px;border:0;background:transparent;text-align:left;padding:0 10px;border-radius:6px}
-.pick.hl{background:var(--sel)}.pick .in{margin-left:auto;font-size:12px;color:var(--ok)}
+.pick.hl,.pick:hover{background:#2A3A5E;color:#fff;box-shadow:inset 3px 0 0 #6E9BFF}.pick .in{margin-left:auto;font-size:12px;color:var(--ok)}
 .pop{position:fixed;display:none;z-index:15;max-width:340px;background:#1C1F26;border:1px solid #3A3F4A;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.7;box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none}
 button.navh{display:flex;align-items:center;gap:6px;width:100%;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit;font-size:11px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--faint);padding:14px 8px 6px}
 button.navh:hover{color:var(--text2)}
@@ -358,7 +361,7 @@ async function api(path, body) {
   return j;
 }
 async function load(reload) {
-  WORDS = null; GW = new Map(); GN = null; DUPS = null;
+  WORDS = null; WG = null; GW = new Map(); GN = null; DUPS = null;
   L = await api('/api/library' + (reload ? '?reload=1' : ''));
   byId = new Map(L.tracks.map((t) => [t.id, t])); HAB = null; MISSING = new Set(((L.files || {}).missing || []).filter((id) => !(byId.get(id) || {pending:[]}).pending.includes('path')));
   for (const id of [...selected]) if (!byId.has(id)) selected.delete(id);
@@ -390,7 +393,7 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { WORDS = null; GW = new Map(); GN = null; DUPS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (['pl', 'dupes', 'missing'].includes(filter.kind)) refilter(); else renderRows(); renderNav(); renderPanel(); if (W) drawWave(); }
+function applyTracks(ts) { WORDS = null; WG = null; GW = new Map(); GN = null; DUPS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (['pl', 'dupes', 'missing'].includes(filter.kind)) refilter(); else renderRows(); renderNav(); renderPanel(); if (W) drawWave(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -492,6 +495,103 @@ function drawFilters() {
 }
 const applyFilters = () => { paintFilterBtn(); refilter(); drawFilters(); };
 $('#dupall').addEventListener('click', reviewDupes);
+$('#nav').addEventListener('click', (e) => { if (e.target.closest('#wordclean')) { e.stopPropagation(); openWordCleanup(); } }, true);
+// ---------------------------------------------------------------- clean up words: find near-duplicate comment words, merge them everywhere
+function lev(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; let best = i;
+    for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); best = Math.min(best, cur[j]); }
+    if (best > max) return max + 1; prev = cur; }
+  return prev[b.length];
+}
+let WG = null;
+function wordGroups() { return WG || (WG = wordGroupsCalc()); }
+function wordGroupsCalc() {   // [{words:[{word,n}], why}] : same letters (capitals, spaces, dashes), singular/plural, or a 1–2 letter typo
+  const raw = new Map();
+  for (const t of L.tracks) for (const tok of parseComment(t.comment).tokens) raw.set(tok, (raw.get(tok) || 0) + 1);   // every spelling, not merged by case
+  const list = [...raw].map(([word, n]) => ({word, n}));
+  const key = (w) => w.toLowerCase().replace(/[^a-z0-9]+/g, ''), stem = (k) => k.length > 4 && k.endsWith('s') ? k.slice(0, -1) : k;
+  const parent = list.map((_, i) => i), find = (i) => parent[i] === i ? i : (parent[i] = find(parent[i])), join = (a, b) => { parent[find(a)] = find(b); };
+  const ks = list.map((w) => stem(key(w.word))), why = new Map();
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = ks[i], b = ks[j]; if (!a || !b) continue;
+    let r = null;
+    if (a === b) r = key(list[i].word) === key(list[j].word) ? 'same letters' : 'singular / plural';
+    else if (Math.min(a.length, b.length) >= 5 && lev(a, b, a.length >= 9 ? 2 : 1) <= (a.length >= 9 ? 2 : 1)) r = 'likely typo';
+    if (r) { join(i, j); why.set(find(i), r); }
+  }
+  const groups = new Map();
+  for (let i = 0; i < list.length; i++) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(list[i]); }
+  return [...groups.entries()].filter(([, g]) => g.length > 1).map(([r, g]) => ({words:g.sort((a, b) => b.n - a.n), why:why.get(r) || 'similar'}))
+    .sort((a, b) => b.words.reduce((x, w) => x + w.n, 0) - a.words.reduce((x, w) => x + w.n, 0));
+}
+function replaceWords(from, to) {   // edits that turn every spelling in `from` into `to` (or remove it when `to` is empty), on every track
+  const f = new Set(from.map((w) => w.toLowerCase())), e = [];
+  for (const t of L.tracks) {
+    const pc = parseComment(t.comment); if (!pc.tokens.some((x) => f.has(x.toLowerCase()))) continue;
+    const out = []; for (const x of pc.tokens) { const y = f.has(x.toLowerCase()) ? to : x; if (y && !out.some((z) => z.toLowerCase() === y.toLowerCase())) out.push(y); }
+    const c = buildComment(out, pc.note); if (c !== t.comment) e.push({id:t.id, field:'comment', value:c});
+  }
+  return e;
+}
+function openWordCleanup() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div class="dlg" role="dialog" aria-label="Clean up words" style="max-width:860px"></div>'; document.body.appendChild(m);
+  let groups = wordGroups(), keep = new Map(), q = '';
+  let skip = new Set(groups.map((g, i) => g.why === 'likely typo' ? i : -1).filter((i) => i >= 0));   // typos start unticked: check them first
+  const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
+  const key = (e) => { if (e.key === 'Escape' && document.querySelectorAll('.modal').length === 1) { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', key, true);
+  const draw = () => {
+    groups = wordGroups();
+    const all = allWords().filter((w) => w.n > 0 && (!q || w.word.toLowerCase().includes(q)));
+    let h = `<div class="hd"><h2>Clean up words</h2><div class="help">Words in your comments that look like the same thing. Pick the spelling to keep and merge: every track gets the kept spelling. Changes are pending until Sync; ⌘Z undoes.</div></div><div class="sec" style="max-height:62vh;overflow:auto">`;
+    h += `<div class="navh" style="padding:0 0 6px">Similar words (${groups.length})</div>`;
+    if (!groups.length) h += '<div class="help">Nothing similar left. 🎉</div>';
+    groups.forEach((g, gi) => {
+      const k = keep.get(gi) || g.words[0].word, on = !skip.has(gi), total = g.words.reduce((x, w) => x + w.n, 0);
+      h += `<div class="wgrp${on ? '' : ' off'}"><label class="wtick"><input type="checkbox" data-gon="${gi}"${on ? ' checked' : ''}></label><div class="wopts">${g.words.map((w) => `<label class="wopt${w.word === k ? ' keep' : ''}"><input type="radio" name="g${gi}" data-g="${gi}" value="${esc(w.word)}"${w.word === k ? ' checked' : ''}> ${esc(w.word)} <span class="gc">${w.n}</span></label>`).join('')}</div><span class="help">${g.why === 'likely typo' ? '<b style="color:var(--warn)">check: likely typo</b>' : esc(g.why)} · ${total} tracks</span><button class="stog" data-merge="${gi}">Merge into “${esc(k)}”</button></div>`;
+    });
+    h += `<div class="navh" style="padding:16px 0 6px">All words (${allWords().filter((w) => w.n > 0).length})</div><input id="wq" placeholder="Filter…" value="${esc(q)}" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;margin-bottom:8px">`;
+    h += `<div class="wall">${all.slice(0, 400).map((w) => `<div class="wrow"><span>${esc(w.word)}</span><span class="gc">${w.n}</span><button class="kx" data-ren="${esc(w.word)}" title="Rename everywhere">Rename</button><button class="kx" data-del="${esc(w.word)}" title="Remove from every track" style="color:#FF8A80">Remove</button></div>`).join('')}</div></div>`;
+    const ticked = groups.filter((_, gi) => !skip.has(gi)).length;
+    h += `<div class="ft"><button class="btn" id="wclose">Close</button><span style="flex:1"></span><button class="btn primary" id="wall" ${ticked ? '' : 'disabled'}>Merge ${ticked} ticked group${ticked === 1 ? '' : 's'}</button></div>`;
+    m.querySelector('.dlg').innerHTML = h;
+    const f = m.querySelector('#wq'); if (f && q) { f.focus(); f.setSelectionRange(q.length, q.length); }
+  };
+  const merge = async (gis) => {
+    const n = gis.length;
+    // apply groups one after another so a track with two merged words keeps both changes
+    let tracks = new Map(L.tracks.map((t) => [t.id, t.comment]));
+    for (const gi of gis) { const g = groups[gi], k = keep.get(gi) || g.words[0].word, f = new Set(g.words.map((w) => w.word.toLowerCase()));
+      for (const [id, c] of tracks) { const pc = parseComment(c); if (!pc.tokens.some((x) => f.has(x.toLowerCase()))) continue;
+        const out = []; for (const x of pc.tokens) { const y = f.has(x.toLowerCase()) ? k : x; if (!out.some((z) => z.toLowerCase() === y.toLowerCase())) out.push(y); }
+        tracks.set(id, buildComment(out, pc.note)); } }
+    const edits = L.tracks.filter((t) => tracks.get(t.id) !== t.comment).map((t) => ({id:t.id, field:'comment', value:tracks.get(t.id)}));
+    if (!edits.length) return toast('Nothing to change');
+    await edit(edits, `Merged ${n} word group${n === 1 ? '' : 's'} on ${edits.length} track${edits.length === 1 ? '' : 's'} · ⌘Z undoes`);
+    keep = new Map(); draw(); skip = new Set(groups.map((g, i) => g.why === 'likely typo' ? i : -1).filter((i) => i >= 0)); draw(); renderNav();
+  };
+  m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  m.addEventListener('input', (e) => { if (e.target.id === 'wq') { q = e.target.value.trim().toLowerCase(); draw(); } });
+  m.addEventListener('change', (e) => {
+    if (e.target.dataset.g) { keep.set(+e.target.dataset.g, e.target.value); draw(); }
+    else if (e.target.dataset.gon) { const gi = +e.target.dataset.gon; e.target.checked ? skip.delete(gi) : skip.add(gi); draw(); }
+  });
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'wclose') return close();
+    if (b.dataset.merge) return merge([+b.dataset.merge]);
+    if (b.id === 'wall') return merge(groups.map((_, gi) => gi).filter((gi) => !skip.has(gi)));
+    if (b.dataset.ren) { const to = await ask(`Rename “${b.dataset.ren}” on every track to:`, {input:true, ok:'Rename'}); if (!to) return;
+      const ex = allWords().find((w) => w.word.toLowerCase() === to.toLowerCase()), name = ex ? ex.word : to.trim();
+      const e2 = replaceWords([b.dataset.ren], name); if (e2.length) await edit(e2, `Renamed “${b.dataset.ren}” → “${name}” on ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`); draw(); renderNav(); }
+    if (b.dataset.del) { if (!(await ask(`Remove “${b.dataset.del}” from every track that has it?`, {ok:'Remove', danger:true}))) return;
+      const e2 = replaceWords([b.dataset.del], ''); if (e2.length) await edit(e2, `Removed “${b.dataset.del}” from ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`); draw(); renderNav(); }
+  });
+  draw();
+}
 $('#findmiss').addEventListener('click', findMissing);
 const shortPath = (p) => (p || '').replace(/^\/Users\/[^/]+/, '~').replace(/^\/Volumes\//, '');
 async function findMissing() {
@@ -658,6 +758,7 @@ function renderNav() {
   h += navi('Not synced', 'pending', null, count((t) => t.pending.length) || '');
   h += navi('Recently added', 'added', null, count((t) => t.added && Date.parse(t.added.slice(0, 10)) >= Date.now() - (L.settings.recentDays || 30) * 864e5) || '');
   h += navi('Duplicates', 'dupes', null, DUP().groupsN || '');
+  h += `<button class="navi" id="wordclean"><span>Clean up words</span><span class="n">${wordGroups().length || ''}</span></button>`;
   if (MISSING.size) h += navi('Missing files', 'missing', null, MISSING.size.toLocaleString());
   for (const [d, n] of Object.entries((L.files || {}).offline || {})) h += `<div class="help offl">⚠︎ ${esc(d)} isn’t connected · ${n.toLocaleString()} tracks offline</div>`;
   h += sec('mood', 'Mood', L.moods.map((m) => navi(m.mood, 'mood', m.n, count((t) => t.color === m.n), `<span class="sw" style="background:${m.hex}"></span>`)).join(''));
