@@ -1866,7 +1866,8 @@ async function openSync() {
     const n = (f) => pv.changes.filter((c) => f(c.field)).length;
     const total = pv.changes.length + pv.conflicts.filter((c) => (choices[c.key] || 'app') === 'app').length;
     const rbOpen = pv.rekordbox_running;
-    let h = `<div class="hd"><h2 id="syt">Sync to rekordbox</h2><div class="help">Nothing is written until you confirm. Changes go into rekordbox's database and the files' tags.</div></div>`;
+    const go = rbOpen ? '<button class="btn primary" data-act="recheck">Check again</button>' : `<button class="btn primary" data-act="apply" ${total ? '' : 'disabled'}>Write ${total} change${total === 1 ? '' : 's'}</button>`;
+    let h = `<div class="hd" style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><h2 id="syt">Sync to rekordbox</h2><div class="help">Nothing is written until you confirm. Changes go into rekordbox's database and the files' tags.</div></div>${go}</div>`;
     h += `<div class="sec" style="display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
       <div><span class="dot" style="background:${rbOpen ? '#FF9A2E' : '#3CCB5A'}"></span><b>${rbOpen ? 'rekordbox is open' : 'rekordbox is closed'}</b><div class="help">${rbOpen ? 'Quit rekordbox, then check again' : 'Safe to write'}</div></div>
       <div><span class="dot" style="background:#3CCB5A"></span><b>Backup first</b><div class="help">master.db copy in ~/Music/rb_backups, last 10 kept</div></div></div>`;
@@ -1884,7 +1885,7 @@ async function openSync() {
     for (const c of pv.changes.slice(0, 200)) h += `<div class="chg"><div><b style="font-weight:500">${esc(c.title)}</b><div class="help">${esc(c.artist)}</div></div><div class="help">${fname(c)}</div><div>${c.field.startsWith('pl:') ? (c.to ? '+ ' : '− ') + esc(c.playlist) : `<span class="from">${esc(fmt(c.field, c.from))}</span> → ${dot(c)}${esc(fmt(c.field, c.to))}`}</div></div>`;
     if (pv.changes.length > 200) h += `<div class="help">+ ${pv.changes.length - 200} more</div>`;
     h += `</div><div class="ft"><button class="btn" id="discard">Discard all</button><span class="help" style="flex:1">Undo after syncing: restore the backup folder, or change the tags back here.</span>
-      <button class="btn" id="cancel">Cancel</button>${rbOpen ? '<button class="btn primary" id="recheck">Check again</button>' : `<button class="btn primary" id="apply" ${total ? '' : 'disabled'}>Write ${total} change${total === 1 ? '' : 's'}</button>`}</div>`;
+      <button class="btn" id="cancel">Cancel</button>${go}</div>`;
     m.querySelector('.dlg').innerHTML = h;
   };
   draw();
@@ -1892,10 +1893,10 @@ async function openSync() {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { choices[b.dataset.k] = b.dataset.v; draw(); }
     else if (b.id === 'cancel') close();
-    else if (b.id === 'recheck') { pv = await api('/api/sync/preview'); draw(); }
+    else if (b.dataset.act === 'recheck') { pv = await api('/api/sync/preview'); draw(); }
     else if (b.id === 'discard') { if (await ask('Throw away all unsynced changes?', {ok:'Throw away', danger:true})) { await api('/api/discard', {}); close(); history = []; await load(false); toast('Discarded'); } }
-    else if (b.id === 'apply') {
-      b.disabled = true; b.textContent = 'Writing…';
+    else if (b.dataset.act === 'apply') {
+      m.querySelectorAll('[data-act="apply"]').forEach((x) => { x.disabled = true; x.textContent = 'Writing…'; });
       try {
         const r = await api('/api/sync/apply', {choices});
         if (!r.ok) { toast(r.error); pv = await api('/api/sync/preview'); return draw(); }
@@ -1909,7 +1910,7 @@ async function openSync() {
         history = [];
         m.querySelector('#done').onclick = close;
         await load(false);
-      } catch (err) { toast('Sync failed: ' + err.message); b.disabled = false; b.textContent = 'Try again'; }
+      } catch (err) { toast('Sync failed: ' + err.message); m.querySelectorAll('[data-act="apply"]').forEach((x) => { x.disabled = false; x.textContent = 'Try again'; }); }
     }
   });
 }
