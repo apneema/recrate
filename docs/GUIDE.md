@@ -227,11 +227,11 @@ Make the window narrow (under ~860 px) and it switches to a compact layout for l
 
 ## Settings
 
-**⚙** in the top bar. Everything saves straight away.
+**⚙** in the top bar. Changes only take effect when you click **Save changes**; Cancel throws them away.
 
 - **Comment words**: which word rows show, hide words that are genre names, your list of never-suggested words.
 - **Playback**: where new tracks start (Beginning / Cue A / Cue B), the suggested-cue rule and the check against your cues, how many days *Recently added* covers.
-- **Keyboard shortcuts**: click a key to change it, **+ key** for a second one, **×** to remove. A key does one thing, so giving it to a new action moves it. **Reset** puts defaults back.
+- **Keyboard shortcuts**: click a key to change it, **+ key** for a second one, **×** to remove. A key does one thing: giving it to another action asks first, and an action left with no key shows a red **!**. **Reset** puts defaults back.
 - **Your shortcuts**: make a key that adds/removes a specific playlist, toggles a comment word, sets mood + stars in one press, or jumps to a cue.
 
 ---

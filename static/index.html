@@ -77,6 +77,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .dprow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}.dprow .dpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dprow.keep .dpt{color:var(--text)}
 .dpg{border-bottom:1px solid var(--line);padding:6px 0}
 .mrow{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.mrow select{max-width:100%;background:var(--field);color:var(--text);border:1px solid #3A3F4A;border-radius:4px}
+.krow.nokey>span:first-child{color:#FF8A80}.bang{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#F0443A;color:#fff;font-size:11px;margin-right:6px}
 .ffilt{position:relative}.fbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);font-size:13px;white-space:nowrap;cursor:pointer}.fbtn.on{border-color:var(--text);color:var(--text)}
 #fdrop{position:absolute;top:32px;left:0;z-index:25;width:340px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .frow{display:flex;gap:6px;align-items:center;color:var(--muted)}.frow input{width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
@@ -245,7 +246,7 @@ button.navh:hover{color:var(--text2)}
     <span class="time mono" id="time">0:00 / 0:00</span>
     <div class="jumps"><div class="cuebtns" id="cuebtns" aria-label="Hot cues"></div><div class="j16"><button class="btn" id="back16">← 16 bars</button><button class="btn" id="fwd16">16 bars →</button></div></div>
     <button class="pbtn tog" id="shufbtn" aria-pressed="false" title="Shuffle the current list (X)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
-    <button class="pbtn tog lbl" id="autobtn" aria-pressed="true" title="Auto-play: when a track ends, play the next one (L)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5v14l8-7zM12 5v14l8-7z"/></svg><span>Auto-play</span></button>
+    <button class="pbtn tog" id="autobtn" aria-label="Auto-play" aria-pressed="true" title="Auto-play: when a track ends, play the next one (L)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5v14l8-7zM12 5v14l8-7z"/></svg></button>
     <input type="range" id="vol" min="0" max="1" step="0.05" value="1" aria-label="Volume" title="Volume (− / =)">
   </div>
 </div>
@@ -1577,9 +1578,17 @@ function openSettings() {
   document.body.appendChild(m);
   let recording = null;   // {id, custom, replaceIndex}
   let draft = null;       // new custom shortcut being made
+  const snap = JSON.parse(JSON.stringify(L.settings)); let dirty = false;   // nothing is saved until "Save changes"
   const keys = () => (L.settings.keys = L.settings.keys || {});
-  const save = () => saveSettings({keys:L.settings.keys || {}, custom:L.settings.custom || []}).then(() => { renderNav(); renderPanel(); });
-  const saveWords = (w) => { L.settings.words = w; saveSettings({words:w}).then(() => renderPanel()); draw(); };
+  const save = () => { dirty = true; };
+  const saveWords = (w) => { L.settings.words = w; dirty = true; draw(); };
+  const commit = async () => {
+    const st = L.settings, ruleChanged = (st.cueRule || 'smart-best') !== (snap.cueRule || 'smart-best');
+    await saveSettings({keys:st.keys || {}, custom:st.custom || [], words:WS(), player:PLR(), cueRule:st.cueRule || 'smart-best', recentDays:st.recentDays || 30});
+    dirty = false; m.remove(); document.removeEventListener('keydown', onKey, true);
+    if (ruleChanged) { WAVES.clear(); SOVR.clear(); const id = waveId; waveId = null; W = null; showWave(id); }
+    renderNav(); refilter(); renderPanel(); toast('Settings saved');
+  };
   const owner = (combo, exceptId) => {
     for (const a of ACTIONS) if (a.id !== exceptId && keysFor(a.id).includes(combo)) return {id:a.id, label:a.label, custom:false};
     for (const c of (L.settings.custom || [])) if (c.id !== exceptId && (c.keys || []).includes(combo)) return {id:c.id, label:CUSTOM_TYPES[c.type](c).label, custom:true};
@@ -1588,7 +1597,7 @@ function openSettings() {
   const chips = (list, id, custom) => list.map((k, i) => `<span class="kchip"><button class="kbd big" data-rec="${esc(id)}" data-i="${i}" data-c="${custom ? 1 : ''}" title="Click, then press a new key">${esc(pretty(k))}</button><button class="kx" data-del="${esc(id)}" data-i="${i}" data-c="${custom ? 1 : ''}" aria-label="Remove ${esc(pretty(k))}">×</button></span>`).join('')
       + `<button class="kadd" data-rec="${esc(id)}" data-i="-1" data-c="${custom ? 1 : ''}">+ key</button>`;
   const draw = () => {
-    let h = '<div class="hd"><h2 id="sett">Settings</h2><div class="help">Saved right away.</div></div>';
+    let h = '<div class="hd"><h2 id="sett">Settings</h2><div class="help">Nothing changes until you click Save changes.</div></div>';
     const ws = WS(), caught = allWords().filter((w) => w.n > 0 && ws.hideGenres && genreNames().has(w.word.toLowerCase())).map((w) => w.word);
     h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Comment words</div>
       <div class="krow"><span>Rows in the tag panel</span><span class="kkeys">${['top', 'genre', 'recent'].map((r) => `<button class="stog" data-wrow="${r}" aria-pressed="${ws.rows[r]}">${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}</span></div>
@@ -1605,7 +1614,7 @@ function openSettings() {
     h += '<div class="sec"><div class="navh" style="padding:0 0 6px">Your shortcuts</div>';
     const cs = L.settings.custom || [];
     if (!cs.length && !draft) h += '<div class="help">None yet. Make one: add a track to a specific playlist, toggle a word, set mood + stars in one go, or jump to a cue.</div>';
-    for (const c of cs) h += `<div class="krow"><span>${esc(CUSTOM_TYPES[c.type](c).label)}</span><span class="kkeys">${chips(c.keys || [], c.id, true)}<button class="kx" data-rmc="${esc(c.id)}" title="Delete this shortcut">Delete</button></span></div>`;
+    for (const c of cs) h += `<div class="krow${(c.keys || []).length ? '' : ' nokey'}"><span>${(c.keys || []).length ? '' : '<b class="bang" title="No key: this can’t be used">!</b>'}${esc(CUSTOM_TYPES[c.type](c).label)}</span><span class="kkeys">${chips(c.keys || [], c.id, true)}<button class="kx" data-rmc="${esc(c.id)}" title="Delete this shortcut">Delete</button></span></div>`;
     if (draft) {
       const pls = realPl().map((p) => `<option value="${esc(p.id)}"${draft.pl === p.id ? ' selected' : ''}>${esc(plPath(p.id))}</option>`).join('');
       h += `<div class="draft"><label>Does <select id="dtype"><option value="playlist">Add / remove a playlist</option><option value="vibe">Toggle a comment word</option><option value="moodstars">Set mood + stars</option><option value="cue">Jump to a cue</option></select></label>`;
@@ -1620,11 +1629,12 @@ function openSettings() {
       h += `<div class="sec"><div class="navh" style="padding:0 0 6px">${g}</div>`;
       for (const a of ACTIONS.filter((x) => x.group === g)) {
         const changed = (L.settings.keys || {})[a.id] !== undefined;
-        h += `<div class="krow"><span>${esc(a.label)}</span><span class="kkeys">${chips(keysFor(a.id), a.id, false)}${changed ? `<button class="kx" data-reset="${a.id}" title="Back to default">Reset</button>` : ''}</span></div>`;
+        const nokey = a.keys.length && !keysFor(a.id).length;
+        h += `<div class="krow${nokey ? ' nokey' : ''}"><span>${nokey ? '<b class="bang" title="No key: this can’t be used from the keyboard">!</b>' : ''}${esc(a.label)}</span><span class="kkeys">${chips(keysFor(a.id), a.id, false)}${changed ? `<button class="kx" data-reset="${a.id}" title="Back to default">Reset</button>` : ''}</span></div>`;
       }
       h += '</div>';
     }
-    h += '<div class="ft"><button class="btn" id="resetall">Reset all to defaults</button><span style="flex:1"></span><button class="btn primary" id="sclose">Done</button></div>';
+    h += `<div class="ft"><button class="btn" id="resetall">Reset all to defaults</button><span style="flex:1"></span>${dirty ? '<span class="help" style="margin-right:8px">Unsaved changes</span>' : ''}<button class="btn" id="scancel">Cancel</button><button class="btn primary" id="ssave" ${dirty ? '' : 'disabled'}>Save changes</button></div>`;
     m.querySelector('.dlg').innerHTML = h;
     if (draft) { const t = m.querySelector('#dtype'); t.value = draft.type; }
   };
@@ -1636,13 +1646,14 @@ function openSettings() {
     if (draft.type === 'moodstars') { draft.mood = +(v('#dmood') || 1); draft.stars = +(v('#dstars') || 5); }
     if (draft.type === 'cue') draft.cue = v('#dcue') || 'B';
   };
-  const assign = (combo) => {
+  const assign = async (combo) => {
     const r = recording; recording = null;
     const o = owner(combo, r.id);
-    if (o) {   // a key does one thing: take it from whatever had it
+    if (o) {   // a key does one thing: ask before taking it from whatever has it
+      draw();
+      if (!(await ask(`${pretty(combo)} is already used by “${o.label}”. Use it for “${r.label}” instead? “${o.label}” will lose it.`, {ok:'Use it here'}))) return;
       if (o.custom) { const c = L.settings.custom.find((x) => x.id === o.id); c.keys = c.keys.filter((k) => k !== combo); }
       else keys()[o.id] = keysFor(o.id).filter((k) => k !== combo);
-      toast(pretty(combo) + ' moved from “' + o.label + '”', 2500);
     }
     if (r.custom) {
       const c = L.settings.custom.find((x) => x.id === r.id); const list = [...(c.keys || [])];
@@ -1659,16 +1670,20 @@ function openSettings() {
     if (e.key === 'Escape') { recording = null; return draw(); }
     const c = comboOf(e); if (c) assign(c);
   };
-  const close = () => { m.remove(); document.removeEventListener('keydown', onKey, true); };
+  const close = async () => {
+    if (dirty && !(await ask('Throw away the changes you made in Settings?', {ok:'Discard', danger:true}))) return;
+    if (dirty) { L.settings = snap; renderNav(); renderPanel(); }
+    m.remove(); document.removeEventListener('keydown', onKey, true);
+  };
   document.addEventListener('keydown', onKey, true);
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
-  m.addEventListener('change', (e) => { if (e.target.id === 'rdays') { L.settings.recentDays = Math.max(1, Math.min(365, +e.target.value || 30)); saveSettings({recentDays:L.settings.recentDays}); renderNav(); if (filter.kind === 'added') refilter(); } });
+  m.addEventListener('change', (e) => { if (e.target.id === 'rdays') { L.settings.recentDays = Math.max(1, Math.min(365, +e.target.value || 30)); dirty = true; draw(); } });
   m.addEventListener('keydown', (e) => { if (e.target.id === 'hidein' && e.key === 'Enter') { const v = e.target.value.trim(); if (!v) return; const w = WS(); if (!w.hidden.some((x) => x.toLowerCase() === v.toLowerCase())) w.hidden = [...w.hidden, v]; saveWords(w); setTimeout(() => { const i = m.querySelector('#hidein'); if (i) i.focus(); }); } });
   m.addEventListener('change', (e) => { if (draft && e.target.closest('.draft')) { readDraft(); if (e.target.id === 'dtype') draw(); } });
   m.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.start) { setPlayer({start:b.dataset.start}); return draw(); }
-    if (b.dataset.cuerule) { L.settings.cueRule = b.dataset.cuerule; await saveSettings({cueRule:b.dataset.cuerule}); WAVES.clear(); SOVR.clear(); const id = waveId; waveId = null; W = null; showWave(id); return draw(); }
+    if (b.dataset.start) { L.settings.player = {...PLR(), start:b.dataset.start}; dirty = true; return draw(); }
+    if (b.dataset.cuerule) { L.settings.cueRule = b.dataset.cuerule; dirty = true; return draw(); }
     if (b.id === 'cuecheck') {
       b.disabled = true; b.textContent = 'Checking…'; m.querySelector('#ccres').innerHTML = '<div class="help">Reading your analysis files, this can take a minute…</div>';
       try {
@@ -1705,7 +1720,8 @@ function openSettings() {
       recording = {id:c.id, custom:true, i:-1, label:CUSTOM_TYPES[c.type](c).label}; draw();
     }
     else if (b.id === 'resetall') { if (await ask('Put every built-in shortcut back to its default? Your own shortcuts stay.', {ok:'Reset'})) { L.settings.keys = {}; save(); draw(); } }
-    else if (b.id === 'sclose') close();
+    else if (b.id === 'scancel' || b.id === 'sclose') close();
+    else if (b.id === 'ssave') commit();
   });
   draw();
 }

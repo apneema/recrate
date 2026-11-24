@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- Settings: changes are a draft until you click Save changes; Cancel (or Esc / clicking outside) asks before throwing them away.
+- Giving a shortcut a key that's already used asks first ("1 is already used by Mood: Romantic…"). An action left without a key is marked red with !.
+- Auto-play button is icon-only.
 - Cues anywhere: while a track plays, clicking a cue button sets that cue at the playhead, even when it shows a suggestion (not playing: clicking a suggestion previews it). Drag any cue flag on the waveform to move it (snaps to the beat).
 - ‹ › on every cue (real or suggested, A–D): 1 bar per click, ⇧-click 8 bars (stops at a drop). Bigger, always-visible arrows.
 - Find missing files (Missing files view): searches ~/Music and every plugged-in drive for each missing track's file by name; same name + size is ticked, same name with a different size is offered to check, the rest are listed as not found. On Sync the new location goes into rekordbox (database and analysis files), so the track is found there too, keeping its cues, playlists and tags. It plays from the new spot right away.
