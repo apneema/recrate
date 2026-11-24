@@ -131,7 +131,9 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .cbox.chas .cbtn{background:#3CCB5A;border-color:#3CCB5A;color:#0E0F12}.cbox.cpend .cbtn{background:#ECEDEF;border-color:#ECEDEF;color:#0E0F12}
 .cbox.chas .cbtn:hover,.cbox.cpend .cbtn:hover{filter:brightness(1.1)}
 .cdel{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;border:1px solid #3A3F4A;background:var(--panel);color:var(--text2);font-size:11px;line-height:13px;padding:0;cursor:pointer;display:none}
-.cbox.chas:hover .cdel,.cbox.cpend:hover .cdel,.cdel:focus{display:block}.cdel:hover{color:var(--text);border-color:var(--text)}
+.cbox.csug .cbtn{border-style:dashed;color:var(--text2)}.cbox.csug:nth-child(odd) .cbtn{border-color:#2DD4D9}.cbox.csug:nth-child(even) .cbtn{border-color:#FF9A2E}.cdel.cok{color:#3CCB5A}
+.hdtog{display:inline-flex;align-items:center;gap:6px}.hdtog[aria-pressed="true"]{background:var(--text);color:var(--panel2);border-color:var(--text)}
+.cbox.csug:hover .cdel,.cbox.chas:hover .cdel,.cbox.cpend:hover .cdel,.cdel:focus{display:block}.cdel:hover{color:var(--text);border-color:var(--text)}
 .pbtn.lbl{width:auto;padding:0 10px;gap:6px;display:inline-flex;align-items:center;border-radius:8px;font-size:12px}
 .play{width:38px;height:38px;border-radius:50%;border:0;background:var(--text);display:flex;align-items:center;justify-content:center}
 .pbtn{width:34px;height:34px;border-radius:8px;border:0;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}
@@ -201,6 +203,7 @@ button.navh:hover{color:var(--text2)}
       <span id="rbstat"></span>
       <span><strong id="pcount" style="color:var(--text)">0</strong> changes not synced</span>
       <button class="btn" id="reload" title="Re-read rekordbox">Reload</button>
+      <button class="btn hdtog" id="tagbtn" aria-pressed="false" title="Tag mode: once a track has a mood, stars and a comment word, go to the next track (⇧T)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Tag mode</span></button>
       <button class="btn primary" id="syncbtn">Sync to rekordbox</button>
       <button class="btn" id="setbtn" title="Settings: keyboard shortcuts" aria-label="Settings">⚙</button>
       <button class="btn" id="quitbtn" title="Stop DJ Library (unsynced edits are kept)">Quit</button>
@@ -228,7 +231,6 @@ button.navh:hover{color:var(--text2)}
     <div class="jumps"><div class="cuebtns" id="cuebtns" aria-label="Hot cues"></div><div class="j16"><button class="btn" id="back16">← 16 bars</button><button class="btn" id="fwd16">16 bars →</button></div></div>
     <button class="pbtn tog" id="shufbtn" aria-pressed="false" title="Shuffle the current list (X)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
     <button class="pbtn tog lbl" id="autobtn" aria-pressed="true" title="Auto-play: when a track ends, play the next one (L)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5v14l8-7zM12 5v14l8-7z"/></svg><span>Auto-play</span></button>
-    <button class="pbtn tog lbl" id="tagbtn" aria-pressed="false" title="Tag mode: once a track has a mood, stars and a comment word, go to the next track (⇧T)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Tag mode</span></button>
     <input type="range" id="vol" min="0" max="1" step="0.05" value="1" aria-label="Volume" title="Volume (− / =)">
   </div>
 </div>
@@ -1031,10 +1033,10 @@ const PHR_COLOR = (n) => /Intro|Outro/.test(n) ? '#6B7080' : /Chorus/.test(n) ? 
 async function showWave(id) {
   if (!id || id === waveId) return; waveId = id; W = WAVES.get(id) || null; drawWave();
   if (!W) {
-    try { const w = await api('/api/wave/' + encodeURIComponent(id)); WAVES.set(id, w); if (WAVES.size > 100) WAVES.delete(WAVES.keys().next().value); if (waveId === id) { W = w; drawWave(); } }
+    try { const w = await api('/api/wave/' + encodeURIComponent(id)); WAVES.set(id, w); if (WAVES.size > 100) WAVES.delete(WAVES.keys().next().value); if (waveId === id) { W = w; drawWave(); renderCueBtns(); } }
     catch (e) { if (waveId === id) { W = {error: e.message}; drawWave(); } }
   }
-  renderCues();
+  renderCues(); renderCueBtns();
 }
 function cueMarks() {
   if (!W || !W.cues) return [];
@@ -1043,20 +1045,23 @@ function cueMarks() {
   for (const [name, at] of Object.entries(hot)) if (at !== null && at !== undefined)
     marks.push({t:at, kind:'hot', name, pending:pend.has('cue:' + name), what:pend.has('cue:' + name) ? 'set here, not synced yet' : 'hot cue in rekordbox'});
   // suggestions only when rekordbox has no hot cues for this track and you haven't set any
-  if (!W.has_hot && !marks.some((m) => m.kind === 'hot') && W.suggest && W.suggest.cues) for (const c of W.suggest.cues) marks.push({...c, kind:'suggest'});
+  if (!W.has_hot && W.suggest && W.suggest.cues) for (const c of W.suggest.cues) if (hot[c.name] == null) marks.push({...c, kind:'suggest'});
   return marks;
 }
 function renderCueBtns() {
   const t = byId.get(waveId) || (sel().length === 1 ? sel()[0] : null), hot = (t && t.hot) || {}, pend = new Set((t && t.pending) || []);
   $('#cuebtns').innerHTML = ['A', 'B', 'C', 'D'].map((n) => {
     const at = hot[n], has = at !== null && at !== undefined, cls = has ? (pend.has('cue:' + n) ? 'cpend' : 'chas') : '';
+    const sg = !has && t && waveId === t.id ? cueMarks().find((m) => m.kind === 'suggest' && m.name === n) : null;
+    if (sg) return `<div class="cbox csug"><button class="cbtn" data-cuebtn="${n}" title="Suggested cue ${n}${sg.what ? ' (' + esc(sg.what) + ')' : ''}: click to play from it"><b>${n}</b><span class="ct">${fmtTime(sg.t)}</span></button><button class="cdel cok" data-cueok="${n}" data-t="${sg.t}" aria-label="Keep suggested cue ${n}" title="Keep it: make it a real cue ${n}">✓</button></div>`;
     return `<div class="cbox ${cls}"><button class="cbtn" data-cuebtn="${n}" ${t ? '' : 'disabled'} title="${has ? 'Play from cue ' + n + (cls === 'cpend' ? ' (not synced yet)' : '') : 'Set cue ' + n + ' at the playhead'}"><b>${n}</b>${has ? `<span class="ct">${fmtTime(at)}</span>` : ''}</button>${has ? `<button class="cdel" data-cuedel="${n}" aria-label="Remove cue ${n}" title="Remove cue ${n}">×</button>` : ''}</div>`;
   }).join('');
 }
 $('#cuebtns').addEventListener('click', (e) => {
   const d = e.target.closest('[data-cuedel]'); if (d) return setCue(d.dataset.cuedel, null);
+  const ok = e.target.closest('[data-cueok]'); if (ok) return setCue(ok.dataset.cueok, +ok.dataset.t);
   const b = e.target.closest('[data-cuebtn]'); if (!b) return; const n = b.dataset.cuebtn, t = byId.get(waveId);
-  if (t && t.hot && t.hot[n] != null) jumpCue(n); else cueAtPlayhead(n);
+  if ((t && t.hot && t.hot[n] != null) || b.closest('.csug')) jumpCue(n); else cueAtPlayhead(n);
 });
 function snapBeat(t) {   // nearest beat on rekordbox's grid (quantize)
   const d = (W && W.down) || []; if (d.length < 2) return t;

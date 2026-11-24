@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.15.1 (Nov 23, 2026)
+- Cue buttons show suggested cues too (dashed, with the time): click plays from it, ✓ on hover keeps it as a real cue. Each letter keeps its suggestion until it has a real cue.
+- Tag mode button moved to the top bar.
+
 ## 1.15.0 (Nov 23, 2026)
 - Tag mode (button in the player, ⇧T): once a track has a mood, stars and at least one comment word, it moves to the next track and plays it (waits 1.5 s after a word in case you add another).
 - New tracks start at cue B (your rekordbox cue, else the suggested one, else the beginning). Change it in Settings → Playback (Beginning / Cue A / Cue B). Clicking the waveform or a cue still goes where you click.
