@@ -171,7 +171,7 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 
 In each group the copy worth keeping gets **⭐ keep**: the most hot cues, playlists, mood, stars, comment words, genre and plays (ties: higher bitrate, bigger file; a copy whose file is missing never wins). Select any copy to see the whole group in the tag panel, with why each copy scored as it did.
 - **Keep this one** overrides the choice.
-- **Merge & remove** (one group) or **Clean up N duplicate groups…** (top of the list, with a review first): the keeper takes over anything only the other copies had (their playlists, their cues if it has none, their comment words, their mood or stars if it has none), and the other copies are marked for deletion.
+- **Merge & remove** (one group) or **Clean up N duplicate groups…** (top of the list, with a review first): the keeper takes over anything only the other copies had (their playlists, in the exact position the removed copy had, their cues if it has none, their comment words, their mood or stars if it has none), and the other copies are marked for deletion.
 
 **Delete song** (right-click a track or a selection) marks tracks for deletion directly.
 

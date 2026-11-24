@@ -310,7 +310,15 @@ def write_to_rekordbox(changes, new_playlists):
                 pid = created.get(f[3:], f[3:])
                 song = db.get_playlist_songs(PlaylistID=pid, ContentID=c.ID).first()
                 if v and song is None:
-                    db.add_to_playlist(pid, c)
+                    # replacing a duplicate that's being deleted? take its exact place in the playlist
+                    spot = None
+                    for rid in removing:
+                        rs = db.get_playlist_songs(PlaylistID=pid, ContentID=rid).first()
+                        rc = db.get_content(ID=rid) if rs is not None else None
+                        if rc is not None and rc.ArtistID == c.ArtistID and abs((rc.Length or 0) - (c.Length or 0)) <= 2:
+                            spot = rs.TrackNo
+                            break
+                    db.add_to_playlist(pid, c, track_no=spot) if spot else db.add_to_playlist(pid, c)
                 elif not v and song is not None:
                     db.remove_from_playlist(pid, song)
         for tid in removing:
