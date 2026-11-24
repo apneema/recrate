@@ -145,7 +145,7 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 
 **Also:** right-click the waveform to set, move or remove A–D right there, or **⌥A–⌥D** to set them at the playhead. Everything snaps to the nearest beat.
 
-**How suggestions work.** Only for tracks with no hot cues in rekordbox, and only for letters you haven't set.
+**How suggestions work.** For every letter the track doesn't have yet. If it already has some cues, the suggestions fit around them: with your A set, B is the first drop after it; with B set, A is 32 bars before; D is the big drop after B and C 32 bars before D. Your cues are never moved, and a suggestion that would land out of order is left out.
 - **D** = the big drop: the strongest drop after the biggest breakdown. **C** = 32 bars before it.
 - **B** = a real drop before C (one that follows a breakdown; an intro kicking in doesn't count). **A** = 32 bars before it.
 - Settings → Playback → **Suggested cues** switches between *strongest earlier drop*, *first real drop*, or the original *Classic* rule. **Run check** compares each rule with the B and D cues you've set yourself and tells you which matches you best.

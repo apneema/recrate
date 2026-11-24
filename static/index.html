@@ -1153,7 +1153,7 @@ function cueMarks() {
   for (const [name, at] of Object.entries(hot)) if (at !== null && at !== undefined)
     marks.push({t:at, kind:'hot', name, pending:pend.has('cue:' + name), what:pend.has('cue:' + name) ? 'set here, not synced yet' : 'hot cue in rekordbox'});
   // suggestions only when rekordbox has no hot cues for this track and you haven't set any
-  if (!W.has_hot && W.suggest && W.suggest.cues) for (const c of stepped(t)) if (hot[c.name] == null) marks.push({...c, kind:'suggest'});
+  if (W.suggest && (W.suggest.cues || W.suggest.drops)) for (const c of anchored(t, W)) marks.push({...c, kind:'suggest'});
   return marks;
 }
 function renderCueBtns() {
@@ -1182,9 +1182,46 @@ function stepped(t) {
   if (o.D != null) { const i = at(o.D), bi = at((cs.find((x) => x.name === 'B') || {}).t ?? 0); set('D', o.D, 'drop (moved with ‹ ›)'); if (i >= 0) set('C', d[Math.max(bi, i - 32)], '32 bars before D'); }
   return cs.sort((a, b) => a.name.localeCompare(b.name));
 }
+function anchored(t, w) {   // suggestions for the letters you don't have yet, fitted around the ones you do
+  const hot = Object.fromEntries(Object.entries((t && t.hot) || {}).filter(([, v]) => v != null)), d = w.down || [];
+  const saved = W; W = w; const base = Object.fromEntries(stepped(t).map((c) => [c.name, c])); W = saved;
+  if (!Object.keys(hot).length) return Object.values(base);
+  if (d.length < 8) return [];
+  const idx = (x) => { const i = d.findIndex((v) => v >= x - 0.01); return i < 0 ? d.length - 1 : i; }, at = (i) => d[Math.max(0, Math.min(d.length - 1, i))];
+  const drops = (w.suggest.drops || []).map((x) => x.t).sort((a, b) => a - b), o = (t && SOVR.get(t.id)) || {};
+  const nextDrop = (from, maxBars) => drops.find((x) => x > from + 0.5 && idx(x) - idx(from) <= maxBars);
+  const out = {}, has = (L) => hot[L] != null, val = (L) => has(L) ? hot[L] : out[L] ? out[L].t : null;
+  const put = (L, tt, what) => { if (tt != null && !has(L)) out[L] = {name:L, t:+tt.toFixed(3), what}; };
+  // B
+  if (!has('B')) {
+    if (o.B != null) put('B', o.B, 'drop (moved with ‹ ›)');
+    else if (has('A')) { const n = nextDrop(hot.A, 40); put('B', n ?? (idx(hot.A) + 32 < d.length ? at(idx(hot.A) + 32) : null), n != null ? 'first drop after your A' : '32 bars after your A'); }
+    else if (base.B) put('B', base.B.t, base.B.what);
+  }
+  if (!has('A') && val('B') != null) put('A', at(idx(val('B')) - 32), '32 bars before B');
+  // D
+  const B = val('B');
+  if (!has('D')) {
+    if (o.D != null) put('D', o.D, 'drop (moved with ‹ ›)');
+    else if (has('C')) { const n = nextDrop(hot.C, 40); put('D', n ?? (idx(hot.C) + 32 < d.length ? at(idx(hot.C) + 32) : null), n != null ? 'first drop after your C' : '32 bars after your C'); }
+    else {
+      const scored = (w.suggest.drops || []).filter((x) => B == null || idx(x.t) >= idx(B) + 16).sort((a, b) => b.score - a.score);
+      const bd = base.D && (B == null || idx(base.D.t) >= idx(B) + 16) ? base.D.t : scored.length ? scored[0].t : null;
+      put('D', bd, 'the big drop');
+    }
+  }
+  if (!has('C') && val('D') != null) put('C', at(Math.max(B != null ? idx(B) : 0, idx(val('D')) - 32)), '32 bars before D');
+  // keep the order A ≤ B ≤ C ≤ D against the cues you have; anything that breaks it is left out
+  const order = ['A', 'B', 'C', 'D'];
+  for (const L of Object.keys(out)) {
+    const i = order.indexOf(L), tt = out[L].t;
+    if (order.some((M, j) => has(M) && ((j < i && hot[M] > tt + 0.01) || (j > i && hot[M] < tt - 0.01)))) delete out[L];
+  }
+  return Object.values(out);
+}
 function stepSuggest(L, dir) {
   const t = byId.get(waveId); if (!t || !W || !W.suggest) return;
-  const drops = (W.suggest.drops || []).map((x) => x.t).sort((a, b) => a - b), cur = stepped(t), now = (cur.find((c) => c.name === L) || {}).t;
+  const drops = (W.suggest.drops || []).map((x) => x.t).sort((a, b) => a - b), cur = [...anchored(t, W), ...Object.entries(t.hot || {}).filter(([, v]) => v != null).map(([name, tt]) => ({name, t:tt}))], now = (cur.find((c) => c.name === L) || {}).t;
   const other = (cur.find((c) => c.name === (L === 'B' ? 'D' : 'B')) || {}).t;
   const ok = (x) => L === 'B' ? (other == null || x < other) : (other == null || x > other);
   const nx = dir > 0 ? drops.find((x) => x > (now ?? -1) + 0.5 && ok(x)) : [...drops].reverse().find((x) => x < (now ?? 1e9) - 0.5 && ok(x));
@@ -1331,7 +1368,7 @@ function startPoint(id) {   // seconds, null = beginning, undefined = not known 
   const mode = PLR().start; if (mode === 'start') return null;
   const t = byId.get(id), h = t && t.hot && t.hot[mode]; if (h != null) return h;
   const w = WAVES.get(id); if (!w) return undefined;
-  const c = !w.has_hot && w.suggest && w.suggest.cues && w.suggest.cues.find((x) => x.name === mode); return c ? c.t : null;
+  const c = w.suggest && !w.error ? anchored(t, w).find((x) => x.name === mode) : null; return c ? c.t : null;
 }
 function nextId() {
   if (!view.length) return null;

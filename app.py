@@ -898,7 +898,7 @@ class Handler(BaseHTTPRequestHandler):
                     w = dict(wave_for(t))
                     w["cues"] = sorted(t.get("_cues", []), key=lambda c: c["t"])
                     w["has_hot"] = any(c["kind"] > 0 for c in w["cues"])
-                    if not w.get("error") and not w["has_hot"]:
+                    if not w.get("error"):   # always: missing letters are filled around the cues you already have
                         w["suggest"] = suggest_cues(w)
                     self._json(w)
             elif u.path.startswith("/api/filecheck/"):
