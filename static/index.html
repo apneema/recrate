@@ -1163,7 +1163,7 @@ function renderCueBtns() {
   $('#cuebtns').innerHTML = ['A', 'B', 'C', 'D'].map((n) => {
     const at = hot[n], has = at !== null && at !== undefined, cls = has ? (pend.has('cue:' + n) ? 'cpend' : 'chas') : '';
     const sg = !has && t && waveId === t.id ? cueMarks().find((m) => m.kind === 'suggest' && m.name === n) : null;
-    if (sg) return `<div class="cbox csug">${n === 'B' || n === 'D' ? `<button class="cstep l" data-step="-1" data-l="${n}" aria-label="Move suggested ${n} to the previous drop" title="Previous drop">‹</button><button class="cstep r" data-step="1" data-l="${n}" aria-label="Move suggested ${n} to the next drop" title="Next drop">›</button>` : ''}<button class="cbtn" data-cuebtn="${n}" title="Suggested cue ${n}${sg.what ? ' (' + esc(sg.what) + ')' : ''}: click to play from it"><b>${n}</b><span class="ct">${fmtTime(sg.t)}</span></button><button class="cdel cok" data-cueok="${n}" data-t="${sg.t}" aria-label="Keep suggested cue ${n}" title="Keep it: make it a real cue ${n}">✓</button></div>`;
+    if (sg) return `<div class="cbox csug">${n === 'B' || n === 'D' ? `<button class="cstep l" data-step="-1" data-l="${n}" aria-label="Move suggested ${n} 8 bars earlier" title="8 bars earlier (stops at a drop)">‹</button><button class="cstep r" data-step="1" data-l="${n}" aria-label="Move suggested ${n} 8 bars later" title="8 bars later (stops at a drop)">›</button>` : ''}<button class="cbtn" data-cuebtn="${n}" title="Suggested cue ${n}${sg.what ? ' (' + esc(sg.what) + ')' : ''}: click to play from it"><b>${n}</b><span class="ct">${fmtTime(sg.t)}</span></button><button class="cdel cok" data-cueok="${n}" data-t="${sg.t}" aria-label="Keep suggested cue ${n}" title="Keep it: make it a real cue ${n}">✓</button></div>`;
     return `<div class="cbox ${cls}"><button class="cbtn" data-cuebtn="${n}" ${t ? '' : 'disabled'} title="${has ? 'Play from cue ' + n + (cls === 'cpend' ? ' (not synced yet)' : '') : 'Set cue ' + n + ' at the playhead'}"><b>${n}</b>${has ? `<span class="ct">${fmtTime(at)}</span>` : ''}</button>${has ? `<button class="cdel" data-cuedel="${n}" aria-label="Remove cue ${n}" title="Remove cue ${n}">×</button>` : ''}</div>`;
   }).join('') + (() => { const n = t && waveId === t.id ? cueMarks().filter((m) => m.kind === 'suggest').length : 0;
     return `<button class="callok" data-cueall="1" ${n ? '' : 'disabled'} title="${n ? 'Keep all ' + n + ' suggested cues' : 'No suggested cues to keep'}" aria-label="Keep all suggested cues">✓</button>`; })();
@@ -1221,13 +1221,16 @@ function anchored(t, w) {   // suggestions for the letters you don't have yet, f
   }
   return Object.values(out);
 }
-function stepSuggest(L, dir) {
+function stepSuggest(L, dir) {   // 8 bars per click, anywhere; a detected drop on the way is a stop
   const t = byId.get(waveId); if (!t || !W || !W.suggest) return;
-  const drops = (W.suggest.drops || []).map((x) => x.t).sort((a, b) => a - b), cur = [...anchored(t, W), ...Object.entries(t.hot || {}).filter(([, v]) => v != null).map(([name, tt]) => ({name, t:tt}))], now = (cur.find((c) => c.name === L) || {}).t;
-  const other = (cur.find((c) => c.name === (L === 'B' ? 'D' : 'B')) || {}).t;
-  const ok = (x) => L === 'B' ? (other == null || x < other) : (other == null || x > other);
-  const nx = dir > 0 ? drops.find((x) => x > (now ?? -1) + 0.5 && ok(x)) : [...drops].reverse().find((x) => x < (now ?? 1e9) - 0.5 && ok(x));
-  if (nx == null) return toast('No ' + (dir > 0 ? 'later' : 'earlier') + ' drop for ' + L);
+  const d = W.down || []; if (d.length < 2) return;
+  const cur = [...anchored(t, W), ...Object.entries(t.hot || {}).filter(([, v]) => v != null).map(([name, tt]) => ({name, t:tt}))];
+  const now = (cur.find((c) => c.name === L) || {}).t; if (now == null) return;
+  const i = Math.max(0, d.findIndex((v) => v >= now - 0.01)), j = Math.max(0, Math.min(d.length - 1, i + dir * 8));
+  if (j === i) return toast(dir > 0 ? 'End of the track' : 'Start of the track');
+  const lo = Math.min(d[i], d[j]), hi = Math.max(d[i], d[j]);
+  const drops = (W.suggest.drops || []).map((x) => x.t).filter((x) => x > lo + 0.5 && x < hi - 0.5).sort((a, b) => dir > 0 ? a - b : b - a);
+  const nx = drops.length ? drops[0] : d[j];
   SOVR.set(t.id, {...(SOVR.get(t.id) || {}), [L]:nx}); drawWave(); renderCueBtns();
 }
 function snapBeat(t) {   // nearest beat on rekordbox's grid (quantize)

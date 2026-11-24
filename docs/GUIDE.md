@@ -140,7 +140,7 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 
 **Cue buttons A B C D** (above the 16-bar buttons):
 - A cue that exists shows its time. Click it to play from there; hover for **×** to remove it.
-- A suggested cue is dashed. Click to play from it; hover for **✓** to keep it, and for B and D **‹ ›** to move it to the previous / next drop (A and C follow, 32 bars before).
+- A suggested cue is dashed. Click to play from it; hover for **✓** to keep it, and for B and D **‹ ›** to move it 8 bars earlier / later, stopping at any drop on the way (A and C follow, 32 bars before).
 - An empty one is grey: click it while the track plays to set that cue at the playhead.
 - **✓** at the end keeps all suggested cues in one go.
 
