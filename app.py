@@ -92,7 +92,8 @@ def read_library():
         tracks = {}
         for r in q("""
             SELECT c.ID, c.Title, a.Name, g.Name, k.ScaleName, l.Name, al.Name, c.BPM, c.Length,
-                   c.Rating, c.ColorID, c.Commnt, c.FolderPath, c.StockDate, c.AnalysisDataPath
+                   c.Rating, c.ColorID, c.Commnt, c.FolderPath, c.StockDate, c.AnalysisDataPath,
+                   c.FileSize, c.BitRate, c.DJPlayCount
             FROM djmdContent c
             LEFT JOIN djmdArtist a ON a.ID = c.ArtistID
             LEFT JOIN djmdGenre g ON g.ID = c.GenreID
@@ -108,7 +109,7 @@ def read_library():
                 "bpm": round(bpm / 100, 1) if bpm > 1000 else bpm, "length": r[8] or 0,
                 "stars": int(r[9] or 0), "color": to_mood.get(str(r[10] or "0"), 0),
                 "comment": r[11] or "", "path": r[12] or "", "added": str(r[13] or ""), "pl": [],
-                "_anlz": r[14] or "",
+                "_anlz": r[14] or "", "size": int(r[15] or 0), "bitrate": int(r[16] or 0), "plays": int(r[17] or 0),
             }
         playlists = []
         for r in q("""SELECT ID, Name, ParentID, Seq, Attribute, SmartList FROM djmdPlaylist
@@ -154,6 +155,8 @@ set_hot_kinds(set())
 
 def field_val(t, f):
     """A track's value for an editable field, as rekordbox has it."""
+    if f == "remove":
+        return False
     if f.startswith("pl:"):
         return f[3:] in t["pl"]
     if f.startswith("cue:"):
@@ -231,6 +234,47 @@ def named(db, kind, name):
     return (hit or add(name=name)).ID
 
 
+TRACK_TABLES = ("DjmdCue", "DjmdActiveCensor", "DjmdMixerParam", "DjmdSongHotCueBanklist", "DjmdSongMyTag",
+                "DjmdSongRelatedTracks", "DjmdSongSampler", "DjmdSongTagList", "DjmdSongHistory")
+
+
+def remove_track(db, content):
+    """Take a track out of the rekordbox collection: its playlist entries, cues and other linked rows, then the track."""
+    from pyrekordbox.masterdb import models as M
+    for song in list(db.get_playlist_songs(ContentID=content.ID)):
+        db.remove_from_playlist(song.PlaylistID, song)
+    for name in TRACK_TABLES:
+        model = getattr(M, name, None)
+        if model is not None:
+            for row in list(db.query(model).filter(model.ContentID == str(content.ID))):
+                db.delete(row)
+    db.delete(content)
+
+
+def to_trash(path):
+    """Move a file to the macOS Trash (recoverable; Finder's Put Back works). Returns 'ok' or why not."""
+    if not path or not os.path.exists(path):
+        return "file not found"
+    if sys.platform == "darwin":
+        esc = path.replace("\\", "\\\\").replace('"', '\\"')
+        r = subprocess.run(["osascript", "-e", f'tell application "Finder" to delete (POSIX file "{esc}")'], capture_output=True, text=True, timeout=30)
+        if r.returncode == 0:
+            return "ok"
+        err = r.stderr.strip()
+    else:
+        err = "not a Mac"
+    trash = Path.home() / ".Trash"   # fallback: move it there ourselves
+    try:
+        trash.mkdir(exist_ok=True)
+        dest = trash / os.path.basename(path)
+        if dest.exists():
+            dest = trash / f"{dest.stem} {time.strftime('%H%M%S')}{dest.suffix}"
+        shutil.move(path, dest)
+        return "ok"
+    except Exception as e:
+        return f"couldn't move to Trash ({err or e})"
+
+
 def write_to_rekordbox(changes, new_playlists):
     """changes: [{id, field, value}]. Everything lands in one commit, or nothing does."""
     db = open_db()
@@ -242,7 +286,10 @@ def write_to_rekordbox(changes, new_playlists):
         for tmp, name in new_playlists.items():
             if tmp in used:
                 created[tmp] = str(db.create_playlist(name).ID)
+        removing = {ch["id"] for ch in changes if ch["field"] == "remove" and ch["value"]}
         for ch in changes:
+            if ch["id"] in removing:
+                continue   # handled below, after the other tracks' changes
             c = db.get_content(ID=ch["id"])
             f, v = ch["field"], ch["value"]
             if f == "color":
@@ -266,6 +313,10 @@ def write_to_rekordbox(changes, new_playlists):
                     db.add_to_playlist(pid, c)
                 elif not v and song is not None:
                     db.remove_from_playlist(pid, song)
+        for tid in removing:
+            c = db.get_content(ID=tid)
+            if c is not None:
+                remove_track(db, c)
         db.commit()
         return created
     except Exception:
@@ -623,6 +674,7 @@ class State:
         t = {k: v for k, v in self.tracks[tid].items() if not k.startswith("_")}
         t["pl"] = list(t["pl"])
         t["hot"] = dict(self.tracks[tid].get("_hot", {}))
+        t["remove"] = False
         p = self.pending["tracks"].get(tid, {})
         for f, e in p.items():
             if f.startswith("pl:"):
@@ -651,7 +703,7 @@ class State:
         for e in edits:
             tid, f, v = str(e["id"]), e["field"], e["value"]
             cue = re.fullmatch(r"cue:[A-H]", f)
-            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre") or f.startswith("pl:") or cue):
+            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre", "remove") or f.startswith("pl:") or cue):
                 continue
             if f == "color":
                 v = int(v or 0)
@@ -661,6 +713,8 @@ class State:
                 v = str(v or "")
             elif cue:
                 v = None if v is None else max(0.0, round(float(v), 3))
+            elif f == "remove":
+                v = bool(v)
             elif f in ("title", "artist", "genre"):
                 v = " ".join(str(v or "").split())[:300]
                 if f == "title" and not v:
@@ -719,9 +773,18 @@ class State:
             report["backup"] = str(backup_db())
             write_to_rekordbox([{"id": c["id"], "field": c["field"], "value": c["to"]} for c in todo],
                                self.pending["new_playlists"])
+            gone = {c["id"] for c in todo if c["field"] == "remove" and c["to"]}
+            report["removed"], report["trash"] = len(gone), {"ok": 0, "problems": []}
+            for tid in gone:
+                v = self.view(tid)
+                res = to_trash(v["path"])
+                if res == "ok":
+                    report["trash"]["ok"] += 1
+                else:
+                    report["trash"]["problems"].append({"title": v["title"], "result": res})
             by_track = {}
             for c in todo:
-                if not c["field"].startswith(("pl:", "cue:")):
+                if c["id"] not in gone and not c["field"].startswith(("pl:", "cue:", "remove")):
                     by_track.setdefault(c["id"], set()).add(c["field"])
             for tid, fields in by_track.items():
                 v = self.view(tid)

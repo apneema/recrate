@@ -57,6 +57,7 @@ What changed in each version: [CHANGELOG.md](CHANGELOG.md).
 | Your settings, shortcuts, unsynced edits | `~/Music/djlib/data/` (never uploaded) |
 | rekordbox backups (one per Sync, last 10 kept) | `~/Music/rb_backups/` |
 | Launch / error log | `~/Music/djlib/data/launcher.log` |
+| Safety tests for writing to rekordbox | `tools/rbtest.py` (tags), `tools/rbcues.py` (cues), `tools/rbdupe.py` (deleting) |
 | Manual | [docs/GUIDE.md](docs/GUIDE.md) |
 
 Built with Claude.

@@ -69,6 +69,12 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .golink{background:none;border:0;padding:0;color:var(--text2);font:inherit;text-decoration:underline;text-decoration-color:#3A3F4A;text-underline-offset:2px;cursor:pointer}.golink:hover{color:var(--text);text-decoration-color:var(--text)}
 .stog{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:none;color:var(--text2);font-size:12px;cursor:pointer}.stog[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--panel2)}
 .cctab{margin-top:6px;border-collapse:collapse;font-size:12px}.cctab td,.cctab th{padding:3px 10px 3px 0;text-align:left;color:var(--text2)}.cctab th{color:var(--faint);font-weight:500}.cctab tr.best td{color:var(--text)}
+.row.gone .t1{text-decoration:line-through;color:var(--muted)}
+.dupb.keep{background:#1F3A26;color:#3CCB5A}
+.delbar{background:#3A1F1F;color:#FF8A80;border-radius:6px;padding:8px 10px;font-size:13px}.delbar .golink{color:#FFD0CC}
+.dupbox{border:1px solid #3A3F4A;border-radius:8px;padding:10px}
+.dprow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}.dprow .dpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dprow.keep .dpt{color:var(--text)}
+.dpg{border-bottom:1px solid var(--line);padding:6px 0}
 .ffilt{position:relative}.fbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);font-size:13px;white-space:nowrap;cursor:pointer}.fbtn.on{border-color:var(--text);color:var(--text)}
 #fdrop{position:absolute;top:32px;left:0;z-index:25;width:340px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .frow{display:flex;gap:6px;align-items:center;color:var(--muted)}.frow input{width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
@@ -215,7 +221,7 @@ button.navh:hover{color:var(--text2)}
   <div class="body">
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
-      <div class="toolbar"><h1 id="viewname">Collection</h1><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
+      <div class="toolbar"><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
       <div class="cols" role="row">
         <span></span>
         <button data-sort="title">Track</button><button data-sort="genre">Genre</button><button data-sort="bpm">BPM</button><button data-sort="key">Key</button><button data-sort="stars">Stars</button><button data-sort="added">Added</button><span>Playlists</span><button data-sort="comment">Comment</button>
@@ -257,13 +263,79 @@ function DUP() {   // same artist + title, ignoring capitals, feat., "(Original 
   const norm = (s) => (s || '').toLowerCase().replace(/\s*[(\[](original|extended|radio|club)?\s*(mix|edit|version)[)\]]/g, '').replace(/\s*[(\[]?\s*(feat\.?|ft\.?|featuring)\s[^)\]]*[)\]]?/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   const art = (s) => norm(s).split(' ').filter(Boolean).sort().join(' ');
   const g = new Map();
-  for (const t of L.tracks) { if (!t.title) continue; const k = art(t.artist) + '|' + norm(t.title); (g.get(k) || g.set(k, []).get(k)).push(t); }
-  const key = new Map(), byId = new Map(); let groups = 0;
+  for (const t of L.tracks) { if (!t.title || t.remove) continue; const k = art(t.artist) + '|' + norm(t.title); (g.get(k) || g.set(k, []).get(k)).push(t); }
+  const key = new Map(), byId = new Map(), groups = new Map(); let n = 0, removable = 0;
   for (const [k, ts] of g) if (ts.length > 1) {
-    groups++;
-    for (const t of ts) { key.set(t.id, k); const twin = ts.some((o) => o !== t && o.title.toLowerCase() === t.title.toLowerCase() && Math.abs((o.length || 0) - (t.length || 0)) <= 1); byId.set(t.id, twin ? 'same file twice' : 'other version'); }
+    n++; groups.set(k, ts.map((t) => t.id));
+    for (const t of ts) {
+      key.set(t.id, k);
+      // same file: same size and length · same track: length within 2 s (other bitrate / format) · otherwise a different version
+      const sameFile = ts.some((o) => o !== t && o.size && o.size === t.size && Math.abs((o.length || 0) - (t.length || 0)) <= 1);
+      const sameTrack = ts.some((o) => o !== t && Math.abs((o.length || 0) - (t.length || 0)) <= 2);
+      byId.set(t.id, sameFile ? 'same file' : sameTrack ? 'same track' : 'other version');
+    }
   }
-  return DUPS = {key, byId, groups};
+  DUPS = {key, byId, groups, groupsN:n, removable:0};
+  for (const ids of groups.values()) if (dupePlan(ids)) DUPS.removable++;
+  return DUPS;
+}
+function keepScore(t) {   // what makes a copy worth keeping
+  const hot = Object.values(t.hot || {}).filter((x) => x != null).length;
+  const parts = [[hot * 3, hot ? hot + ' cue' + (hot > 1 ? 's' : '') : ''], [t.pl.length * 2, t.pl.length ? t.pl.length + ' playlist' + (t.pl.length > 1 ? 's' : '') : ''],
+    [t.color ? 2 : 0, t.color ? (moodOf(t.color) || {}).mood : ''], [t.stars ? 2 : 0, t.stars ? '★'.repeat(t.stars) : ''],
+    [Math.min(parseComment(t.comment).tokens.length, 4), parseComment(t.comment).tokens.length ? 'comment' : ''], [t.genre ? 1 : 0, t.genre ? 'genre' : ''],
+    [Math.min(t.plays || 0, 20) / 10, t.plays ? t.plays + ' plays' : '']];
+  let sc = parts.reduce((a, p) => a + p[0], 0) + (t.bitrate || 0) / 10000 + (t.size || 0) / 1e10;
+  if (MISSING.has(t.id)) sc -= 100;
+  return {score:sc, why:parts.map((p) => p[1]).filter(Boolean).join(', ') || 'no tags', missing:MISSING.has(t.id)};
+}
+const DUPKEEP = new Map();   // group key -> id you chose to keep
+function dupePlan(ids) {   // {keep, drop:[...]} for the copies that are really the same track; null if nothing to remove
+  const ts = ids.map((id) => byId.get(id)).filter((t) => t && !t.remove);
+  const same = ts.filter((t) => DUPS ? DUPS.byId.get(t.id) !== 'other version' : true);
+  if (same.length < 2) return null;
+  const k = DUPS && DUPS.key.get(same[0].id), pick = k && DUPKEEP.get(k);
+  const keep = same.find((t) => t.id === pick) || [...same].sort((a, b) => keepScore(b).score - keepScore(a).score)[0];
+  const drop = same.filter((t) => t !== keep && Math.abs((t.length || 0) - (keep.length || 0)) <= 2);
+  return drop.length ? {keep, drop} : null;
+}
+function mergeEdits(keep, drop) {   // the keeper takes what only the removed copies had, then they go
+  const e = [], kt = parseComment(keep.comment), toks = [...kt.tokens]; let note = kt.note, color = keep.color, stars = keep.stars;
+  const keepHot = Object.values(keep.hot || {}).some((x) => x != null);
+  for (const d of drop) {
+    for (const p of d.pl) if (!keep.pl.includes(p) && !e.some((x) => x.field === 'pl:' + p)) e.push({id:keep.id, field:'pl:' + p, value:true});
+    if (!keepHot) for (const [L, at] of Object.entries(d.hot || {})) if (at != null && !e.some((x) => x.field === 'cue:' + L)) e.push({id:keep.id, field:'cue:' + L, value:at});
+    const dc = parseComment(d.comment); for (const w of dc.tokens) if (!toks.some((x) => x.toLowerCase() === w.toLowerCase())) toks.push(w);
+    if (!note && dc.note) note = dc.note; if (!color && d.color) color = d.color; if (!stars && d.stars) stars = d.stars;
+  }
+  const c = buildComment(toks, note); if (c !== keep.comment) e.push({id:keep.id, field:'comment', value:c});
+  if (color !== keep.color) e.push({id:keep.id, field:'color', value:color});
+  if (stars !== keep.stars) e.push({id:keep.id, field:'stars', value:stars});
+  for (const d of drop) e.push({id:d.id, field:'remove', value:true});
+  return e;
+}
+function cleanDupes(plans) {
+  const e = plans.flatMap((p) => mergeEdits(p.keep, p.drop)), n = plans.reduce((a, p) => a + p.drop.length, 0);
+  return edit(e, `Merged and marked ${n} duplicate${n === 1 ? '' : 's'} for removal · files go to the Trash on Sync · ⌘Z undoes`);
+}
+async function reviewDupes() {
+  const plans = [...DUP().groups.values()].map(dupePlan).filter(Boolean);
+  if (!plans.length) return toast('No duplicates to clean up');
+  const m = document.createElement('div'); m.className = 'modal';
+  const row = (t, keep) => `<div class="dprow${keep ? ' keep' : ''}"><span>${keep ? '⭐ Keep' : '✕ Remove'}</span><span class="dpt">${esc(t.artist)} – ${esc(t.title)}</span><span class="help">${esc(keepScore(t).why)}${keepScore(t).missing ? ' · file missing' : ''}</span></div>`;
+  m.innerHTML = `<div class="dlg" role="dialog" aria-label="Clean up duplicates" style="max-width:720px"><div class="hd"><h2>Clean up ${plans.length} duplicate group${plans.length === 1 ? '' : 's'}</h2><div class="help">The copy with the most cues, playlists and tags is kept and takes over anything only the others had. The others are removed from rekordbox and their files go to the Trash when you Sync. Different versions (e.g. Extended vs Original) are left alone.</div></div>
+    <div class="sec" style="max-height:55vh;overflow:auto">${plans.map((p) => `<div class="dpg">${row(p.keep, true)}${p.drop.map((d) => row(d, false)).join('')}</div>`).join('')}</div>
+    <div class="ft"><span class="help">To keep a different copy, select it in the Duplicates view and click “Keep this one”.</span><span style="flex:1"></span><button class="btn" id="dpno">Cancel</button><button class="btn primary" id="dpok">Clean up ${plans.reduce((a, p) => a + p.drop.length, 0)} copies</button></div></div>`;
+  document.body.appendChild(m);
+  const close = () => m.remove();
+  m.querySelector('#dpno').onclick = close; m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  m.querySelector('#dpok').onclick = async () => { close(); await cleanDupes(plans); renderNav(); refilter(); };
+}
+async function deleteSongs(ts) {
+  ts = ts.filter((t) => !t.remove); if (!ts.length) return;
+  const one = ts.length === 1;
+  if (!(await ask(one ? `Delete “${ts[0].title}”? It's removed from rekordbox and the file goes to the Trash when you Sync.` : `Delete ${ts.length} tracks? They're removed from rekordbox and the files go to the Trash when you Sync.`, {ok:'Delete', danger:true}))) return;
+  edit(ts.map((t) => ({id:t.id, field:'remove', value:true})), (one ? 'Deleting “' + ts[0].title + '”' : 'Deleting ' + ts.length + ' tracks') + ' on Sync · ⌘Z undoes');
 }
 let selected = new Set();
 let cursor = null;             // track id the keyboard moves from
@@ -311,7 +383,7 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { WORDS = null; GW = new Map(); GN = null; DUPS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (filter.kind === 'pl') refilter(); else renderRows(); renderPanel(); if (W) drawWave(); }
+function applyTracks(ts) { WORDS = null; GW = new Map(); GN = null; DUPS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (['pl', 'dupes', 'missing'].includes(filter.kind)) refilter(); else renderRows(); renderNav(); renderPanel(); if (W) drawWave(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -412,6 +484,7 @@ function drawFilters() {
   $('#fdrop').innerHTML = h;
 }
 const applyFilters = () => { paintFilterBtn(); refilter(); drawFilters(); };
+$('#dupall').addEventListener('click', reviewDupes);
 $('#fbtn').addEventListener('click', () => { const d = $('#fdrop'); d.hidden = !d.hidden; $('#fbtn').setAttribute('aria-expanded', String(!d.hidden)); if (!d.hidden) drawFilters(); });
 $('#fdrop').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
@@ -440,6 +513,7 @@ function refilter() {
   if (keyF.size) ts = ts.filter((t) => keyF.has(camelot(t.key)));
   if (genreF.size) ts = ts.filter((t) => genreF.has(t.genre || ''));
   if (q) ts = ts.filter((t) => (t.title + ' ' + t.artist + ' ' + t.label + ' ' + t.comment + ' ' + t.genre).toLowerCase().includes(q));
+  $('#dupall').hidden = filter.kind !== 'dupes' || !DUP().removable; $('#dupall').textContent = 'Clean up ' + DUP().removable + ' duplicate group' + (DUP().removable === 1 ? '' : 's') + '…';
   if (sortBy.key) {
     const k = sortBy.key, d = sortBy.dir;
     const val = (t) => k === 'key' ? camelot(t.key).padStart(3, '0') : (k === 'title' ? (t.artist + ' ' + t.title).toLowerCase() : t[k]);
@@ -458,9 +532,9 @@ function renderRows() {
     const t = byId.get(view[i]); if (!t) continue;
     const m = moodOf(t.color);
     const pls = t.pl.map(plName).join(', ');
-    html += `<div class="row${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
+    html += `<div class="row${t.remove ? ' gone' : ''}${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
       <span class="bar" style="background:${m ? m.hex : '#2A2E37'}" title="${m ? esc(m.mood) : 'No mood'}"></span>
-      <span class="cell"><span class="t1">${esc(t.title)}</span>${filter.kind === 'dupes' && DUP().byId.get(t.id) ? `<span class="dupb">${DUP().byId.get(t.id)}</span>` : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
+      <span class="cell"><span class="t1">${esc(t.title)}</span>${t.remove ? '<span class="dupb miss">deleting on sync</span>' : filter.kind === 'dupes' && DUP().byId.get(t.id) ? (() => { const pl = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); return pl && pl.keep.id === t.id ? '<span class="dupb keep">⭐ keep</span>' : pl && pl.drop.includes(t) ? '<span class="dupb">duplicate</span>' : `<span class="dupb">${DUP().byId.get(t.id)}</span>`; })() : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
       <span class="cell">${esc(t.genre)}</span>
       <span class="cell mono">${t.bpm ? esc(t.bpm) : '—'}</span>
       <span class="cell mono">${esc(camelot(t.key)) || '—'}</span>
@@ -537,7 +611,7 @@ function renderNav() {
   h += navi('Untagged', 'untagged', null, count((t) => !t.color || !t.stars).toLocaleString());
   h += navi('Not synced', 'pending', null, count((t) => t.pending.length) || '');
   h += navi('Recently added', 'added', null, count((t) => t.added && Date.parse(t.added.slice(0, 10)) >= Date.now() - (L.settings.recentDays || 30) * 864e5) || '');
-  h += navi('Duplicates', 'dupes', null, DUP().groups || '');
+  h += navi('Duplicates', 'dupes', null, DUP().groupsN || '');
   if (MISSING.size) h += navi('Missing files', 'missing', null, MISSING.size.toLocaleString());
   for (const [d, n] of Object.entries((L.files || {}).offline || {})) h += `<div class="help offl">⚠︎ ${esc(d)} isn’t connected · ${n.toLocaleString()} tracks offline</div>`;
   h += sec('mood', 'Mood', L.moods.map((m) => navi(m.mood, 'mood', m.n, count((t) => t.color === m.n), `<span class="sw" style="background:${m.hex}"></span>`)).join(''));
@@ -656,7 +730,16 @@ function renderPanel() {
   if (!ts.length) { renderCueBtns(); P.innerHTML = '<div class="empty">Click a track to tag it.<br><br><div class="help">Space play · double-click plays · J/K next/prev · 1–8 mood · 0 clear<br>⇧1 ⇧3 ⇧5 stars · Q W E R T pinned · A S D recent · P any playlist<br>C comment note · ←/→ 16 bars · ⌘Z undo · / search<br>N next · B previous · X shuffle · L auto-play</div></div>'; return; }
   const one = ts.length === 1 ? ts[0] : null;
   const cm = one ? moodOf(one.color) : null;
-  let h = `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
+  let h = '';
+  if (one && one.remove) h += `<div class="delbar">Deleting on Sync: removed from rekordbox, file to the Trash. <button class="golink" id="undel">Keep it</button></div>`;
+  const dk = one && DUP().key.get(one.id);
+  if (dk) {
+    const ids = DUP().groups.get(dk) || [], plan = dupePlan(ids), others = ids.map((x) => byId.get(x)).filter((x) => x && x.id !== one.id);
+    h += `<div class="dupbox"><div class="navh" style="padding:0 0 6px">${others.length} other cop${others.length === 1 ? 'y' : 'ies'} of this track</div>`;
+    for (const o of [one, ...others]) { const ks = keepScore(o); h += `<div class="dprow${plan && plan.keep.id === o.id ? ' keep' : ''}"><span>${plan && plan.keep.id === o.id ? '⭐' : DUP().byId.get(o.id) === 'other version' ? '≈' : '·'}</span><span class="dpt">${o.id === one.id ? '<b>This one</b>' : esc(o.title)} <span class="help">${fmtTime(o.length)}${o.bitrate ? ' · ' + o.bitrate + ' kbps' : ''}</span></span><span class="help">${esc(ks.why)}${ks.missing ? ' · file missing' : ''}</span></div>`; }
+    h += `<div class="frow" style="margin-top:6px">${plan && plan.keep.id !== one.id && DUP().byId.get(one.id) !== 'other version' ? '<button class="stog" id="dupkeep">Keep this one</button>' : ''}${plan ? `<button class="stog" id="dupclean">Merge &amp; remove ${plan.drop.length} cop${plan.drop.length === 1 ? 'y' : 'ies'}</button>` : '<span class="help">Different versions: nothing to remove.</span>'}</div></div>`;
+  }
+  h += `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
   const meta = (f, v, empty) => `<span class="meta${v ? '' : ' none'}" data-meta="${f}" title="Double-click to edit">${esc(v || empty)}</span>`;
   h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}</div>`
            : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${(() => { const gs = new Set(ts.map((x) => x.genre || '')); return gs.size === 1 ? meta('genre', [...gs][0], 'No genre') : meta('genre', 'Genre: ' + gs.size + ' different', ''); })()}</div>`;
@@ -814,6 +897,7 @@ function trackMenu(e) {
   h += '<div class="cmsep"></div>';
   h += item('genre', 'Set genre…' + label, '');
   if (one) h += item('finder', 'Show in Finder', '') + item('copy', 'Copy “Artist – Title”', '') + item('google', 'Google the genre', keyLabel('googlegenre'));
+  h += '<div class="cmsep"></div>' + item('delete', (ts.some((t) => t.remove) ? 'Delete again… ' : 'Delete song' + (one ? '' : 's') + '…') + label, '', ' style="color:#FF8A80"');
   if (ts.some((t) => t.pending.length)) h += item('revert', 'Revert unsynced changes' + label, '');
   const m = document.createElement('div'); m.id = 'trackmenu'; m.className = 'ctxmenu'; m.setAttribute('role', 'menu'); m.innerHTML = h; document.body.appendChild(m);
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
@@ -823,7 +907,7 @@ function trackMenu(e) {
     const a = b.dataset.act;
     if (a === 'rmview') removeFromView(); else if (a === 'addpl') openPicker(); else if (a === 'rmpl') removeFromPl(ts, b.dataset.pl);
     else if (a === 'finder') revealInFinder(one); else if (a === 'copy') copyText((one.artist ? one.artist + ' – ' : '') + one.title);
-    else if (a === 'google') googleGenre(); else if (a === 'genre') openGenrePicker(ts); else if (a === 'revert') revertTracks(ts);
+    else if (a === 'google') googleGenre(); else if (a === 'genre') openGenrePicker(ts); else if (a === 'delete') deleteSongs(ts); else if (a === 'revert') revertTracks(ts);
   });
 }
 const closeTrackMenu = () => { const m = $('#trackmenu'); if (m) m.remove(); };
@@ -836,6 +920,9 @@ function goPlaylist(id) {
   const i = view.indexOf(cursor); if (i >= 0) $('#scroll').scrollTop = Math.max(0, i * ROW_H - $('#scroll').clientHeight / 3);
 }
 $('#panel').addEventListener('click', (e) => {
+  if (e.target.closest('#undel')) return edit(sel().map((t) => ({id:t.id, field:'remove', value:false})), 'Kept');
+  if (e.target.closest('#dupkeep')) { const t = sel()[0]; DUPKEEP.set(DUP().key.get(t.id), t.id); renderRows(); return renderPanel(); }
+  if (e.target.closest('#dupclean')) { const t = sel()[0], p = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); if (p) return cleanDupes([p]).then(() => { renderNav(); }); }
   const ux = e.target.closest('[data-unpl]'); if (ux) return removeFromPl(sel(), ux.dataset.unpl);
   const gl = e.target.closest('[data-goto]'); if (gl) return goPlaylist(gl.dataset.goto);
   if (e.target.closest('#googlegenre')) return googleGenre();
@@ -1521,8 +1608,8 @@ async function openSync() {
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
   let pv; try { pv = await api('/api/sync/preview'); } catch (e) { m.querySelector('.help').textContent = 'Error: ' + e.message; return; }
   const choices = {};
-  const fmt = (f, v) => f.startsWith('cue:') ? (v == null ? 'none' : fmtTime(v)) : f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
-  const fname = (c) => c.field.startsWith('cue:') ? 'Cue ' + c.field.slice(4) : ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
+  const fmt = (f, v) => f === 'remove' ? (v ? 'remove + file to Trash' : 'keep') : f.startsWith('cue:') ? (v == null ? 'none' : fmtTime(v)) : f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
+  const fname = (c) => c.field === 'remove' ? 'Delete' : c.field.startsWith('cue:') ? 'Cue ' + c.field.slice(4) : ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
   const dot = (c) => c.field === 'color' && moodOf(c.to) ? `<span class="sw" style="background:${moodOf(c.to).hex}"></span>` : '';
   const draw = () => {
     const n = (f) => pv.changes.filter((c) => f(c.field)).length;
@@ -1532,7 +1619,7 @@ async function openSync() {
     h += `<div class="sec" style="display:flex;gap:18px;flex-wrap:wrap;border-bottom:1px solid var(--line)">
       <div><span class="dot" style="background:${rbOpen ? '#FF9A2E' : '#3CCB5A'}"></span><b>${rbOpen ? 'rekordbox is open' : 'rekordbox is closed'}</b><div class="help">${rbOpen ? 'Quit rekordbox, then check again' : 'Safe to write'}</div></div>
       <div><span class="dot" style="background:#3CCB5A"></span><b>Backup first</b><div class="help">master.db copy in ~/Music/rb_backups, last 10 kept</div></div></div>`;
-    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div><div><b>${n((f) => ['title', 'artist', 'genre'].includes(f))}</b>titles / artists / genres</div><div><b>${n((f) => f.startsWith('cue:'))}</b>cues</div></div></div>`;
+    h += `<div class="sec"><div class="sum"><div><b>${n((f) => f === 'color')}</b>moods</div><div><b>${n((f) => f === 'stars')}</b>star ratings</div><div><b>${n((f) => f.startsWith('pl:'))}</b>playlist changes</div><div><b>${n((f) => f === 'comment')}</b>comments</div><div><b>${n((f) => ['title', 'artist', 'genre'].includes(f))}</b>titles / artists / genres</div><div><b>${n((f) => f.startsWith('cue:'))}</b>cues</div><div><b>${n((f) => f === 'remove')}</b>deletes</div></div></div>`;
     if (pv.conflicts.length) {
       h += `<div class="sec"><div class="navh" style="padding:0 0 8px;color:var(--warn)">Changed in both places: pick one</div>`;
       for (const c of pv.conflicts) { const ch = choices[c.key] || 'app';
@@ -1562,7 +1649,7 @@ async function openSync() {
         const r = await api('/api/sync/apply', {choices});
         if (!r.ok) { toast(r.error); pv = await api('/api/sync/preview'); return draw(); }
         const probs = r.files.problems;
-        m.querySelector('.dlg').innerHTML = `<div class="hd"><h2>Synced</h2></div><div class="sec"><p>${r.written} change${r.written === 1 ? '' : 's'} written to rekordbox.${r.kept_rekordbox ? ' Kept rekordbox’s value on ' + r.kept_rekordbox + '.' : ''}</p>
+        m.querySelector('.dlg').innerHTML = `<div class="hd"><h2>Synced</h2></div><div class="sec"><p>${r.written} change${r.written === 1 ? '' : 's'} written to rekordbox.${r.kept_rekordbox ? ' Kept rekordbox’s value on ' + r.kept_rekordbox + '.' : ''}${r.removed ? ' Removed ' + r.removed + ' track' + (r.removed === 1 ? '' : 's') + '; ' + r.trash.ok + ' file' + (r.trash.ok === 1 ? '' : 's') + ' moved to the Trash.' + (r.trash.problems.length ? ' Couldn’t trash: ' + r.trash.problems.map((x) => esc(x.title) + ' (' + esc(x.result) + ')').join(', ') + '.' : '') : ''}</p>
           <p class="help">File tags updated on ${r.files.ok} track${r.files.ok === 1 ? '' : 's'}.${r.backup ? '<br>Backup: ' + esc(r.backup) : ''}</p>
           ${probs.length ? '<p style="color:var(--warn)">Couldn’t update these files (rekordbox is still updated):</p>' + probs.map((p) => `<div class="help">${esc(p.title)}: ${esc(p.result)}</div>`).join('') : ''}</div>
           <div class="ft"><span style="flex:1"></span><button class="btn primary" id="done">Done</button></div>`;

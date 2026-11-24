@@ -10,6 +10,7 @@ Everything the app does, in the order you'll need it. Installing is in the [READ
 - [Listening](#listening)
 - [Cues](#cues)
 - [Finding tracks](#finding-tracks)
+- [Duplicates and deleting](#duplicates-and-deleting)
 - [Right-click menu](#right-click-menu)
 - [Syncing to rekordbox](#syncing-to-rekordbox)
 - [Small window](#small-window)
@@ -157,8 +158,35 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 - **Genre box** (next to the list title): click for your genres with counts, type to narrow, tick as many as you like. **×** clears.
 - **BPM / Key**: a BPM range (or ±3% / ±6% around what's playing), Camelot keys, or **Mixes with playing track** (same key, ±1, and the A/B swap).
 - These all combine with each other and with whatever is selected in the sidebar.
-- **Duplicates**: same artist + title, ignoring capitals, "feat." and "(Original Mix)"-style endings. Each is labelled *same file twice* or *other version*. Remove the ones you don't want in rekordbox.
+- **Duplicates**: see [Duplicates and deleting](#duplicates-and-deleting).
 - **Missing files**: tracks whose file isn't where rekordbox expects. If a whole drive is unplugged you'll see one *"isn't connected"* note instead.
+
+---
+
+## Duplicates and deleting
+
+**Duplicates** (sidebar) groups tracks with the same artist + title, ignoring capitals, "feat." and "(Original Mix)"-style endings:
+- *same file* / *same track* (length within 2 s, e.g. another bitrate) are real duplicates;
+- *other version* (e.g. Extended vs Original) is shown but never removed.
+
+In each group the copy worth keeping gets **⭐ keep**: the most hot cues, playlists, mood, stars, comment words, genre and plays (ties: higher bitrate, bigger file; a copy whose file is missing never wins). Select any copy to see the whole group in the tag panel, with why each copy scored as it did.
+- **Keep this one** overrides the choice.
+- **Merge & remove** (one group) or **Clean up N duplicate groups…** (top of the list, with a review first): the keeper takes over anything only the other copies had (their playlists, their cues if it has none, their comment words, their mood or stars if it has none), and the other copies are marked for deletion.
+
+**Delete song** (right-click a track or a selection) marks tracks for deletion directly.
+
+Deleting is pending like everything else (struck through, *deleting on sync*; ⌘Z or **Keep it** undoes). On **Sync** the track is removed from rekordbox together with its playlist entries and cues, so it doesn't show up as missing there, and its file is moved to the macOS **Trash**. Nothing is deleted for good until you empty the Trash, and rekordbox is backed up first.
+
+The first time, macOS may ask to let DJ Library control Finder (that's how files go to the Trash with *Put Back* working). Say OK.
+
+**Before your first real clean-up**, run the one-time safety test: in Terminal,
+```
+cd ~/Music/djlib
+python3.13 tools/rbdupe.py check "Some Title"     # find a track that has a duplicate
+python3.13 tools/rbdupe.py remove <id>            # rekordbox closed; removes that copy only, file untouched
+# open rekordbox, check it's gone and nothing shows as missing, quit rekordbox
+python3.13 tools/rbdupe.py undo                   # puts it back exactly as it was
+```
 
 ---
 
@@ -168,6 +196,7 @@ Right-click a track (or a selection):
 - **Remove from "<playlist>"**: when you're viewing that playlist. Same as **⌫**.
 - **Add to playlist…**, **Remove from playlist** (lists every playlist the selection is in).
 - **Set genre…**
+- **Delete song…**: removed from rekordbox, file to the Trash, on Sync.
 - **Show in Finder**, **Copy "Artist – Title"**, **Google the genre**.
 - **Revert unsynced changes**: throws away the pending edits on those tracks only.
 

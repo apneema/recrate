@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- Duplicates: groups split into same file / same track (real duplicates) and other version (left alone). The best copy (most cues, playlists, tags, plays; missing files never win) is starred; "Keep this one" overrides. "Merge & remove" / "Clean up N groups…" (with review): the keeper takes the others' playlists, cues (if it has none), comment words, mood and stars, and the others are deleted on Sync.
+- Delete song (right-click): removed from rekordbox with its playlist entries and cues on Sync, file moved to the Trash (recoverable). Pending until Sync, undoable.
+- tools/rbdupe.py: one-time test that removing a track from rekordbox works on your library (check / remove / undo).
 - Docs: README rewritten as an install guide; full user manual in docs/GUIDE.md (every panel, tagging, Tag mode, cues, syncing, settings, all shortcuts, troubleshooting, restoring a backup).
 - ✓ to the right of the cue buttons keeps all suggested cues in one click (greyed out when there are none). ⌘Z undoes.
 - Fix: a word you add with C that's also a genre name (e.g. "Indie") now shows on the track and in Recent. Genre-name hiding only applies to the Top and Genre suggestion rows; your own hidden-words list still hides everywhere.
