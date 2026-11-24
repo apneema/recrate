@@ -70,6 +70,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .golink{background:none;border:0;padding:0;color:var(--text2);font:inherit;text-decoration:underline;text-decoration-color:#3A3F4A;text-underline-offset:2px;cursor:pointer}.golink:hover{color:var(--text);text-decoration-color:var(--text)}
 .stog{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:none;color:var(--text2);font-size:12px;cursor:pointer}.stog[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--panel2)}
 .cctab{margin-top:6px;border-collapse:collapse;font-size:12px}.cctab td,.cctab th{padding:3px 10px 3px 0;text-align:left;color:var(--text2)}.cctab th{color:var(--faint);font-weight:500}.cctab tr.best td{color:var(--text)}
+.row.outpl{opacity:.55}
 .row.gone .t1{text-decoration:line-through;color:var(--muted)}
 .dupb.keep{background:#1F3A26;color:#3CCB5A}
 .delbar{background:#3A1F1F;color:#FF8A80;border-radius:6px;padding:8px 10px;font-size:13px}.delbar .golink{color:#FFD0CC}
@@ -244,7 +245,7 @@ button.navh:hover{color:var(--text2)}
     <button class="pbtn" id="prevbtn" aria-label="Previous track" title="Previous (B)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
     <button class="play" id="playbtn" aria-label="Play"><svg id="playicon" width="14" height="14" viewBox="0 0 24 24" fill="#0E0F12" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg></button>
     <button class="pbtn" id="nextbtn" aria-label="Next track" title="Next (N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
-    <div class="np"><div id="npt" style="font-weight:600">Nothing playing</div><div id="npa" style="color:var(--muted);font-size:13px">Space plays the selected track</div></div>
+    <div class="np" title="Double-click to open this track in the tag panel"><div id="npt" style="font-weight:600">Nothing playing</div><div id="npa" style="color:var(--muted);font-size:13px">Space plays the selected track</div></div>
     <div class="wavebox" id="wavebox"><canvas id="wave" role="img" aria-label="Waveform. Click to play from that point, drag a cue flag to move it, right-click to set a cue."></canvas><div class="wtip" id="wtip"></div></div>
     <span class="time mono" id="time">0:00 / 0:00</span>
     <div class="jumps"><div class="cuebtns" id="cuebtns" aria-label="Hot cues"></div><div class="j16"><button class="btn" id="back16">← 16 bars</button><button class="btn" id="fwd16">16 bars →</button></div></div>
@@ -393,7 +394,9 @@ async function undo() {
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
-function applyTracks(ts) { WORDS = null; WG = null; GW = new Map(); GN = null; DUPS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (['pl', 'dupes', 'missing'].includes(filter.kind)) refilter(); else renderRows(); renderNav(); renderPanel(); if (W) drawWave(); }
+let STICKY = new Set(), noSticky = false;   // tracks just taken out of the open playlist stay listed until you move on
+function applyTracks(ts) {
+  if (filter.kind === 'pl' && !noSticky) for (const t of ts) if (selected.has(t.id) && view.includes(t.id)) STICKY.add(t.id); WORDS = null; WG = null; GW = new Map(); GN = null; DUPS = null; for (const t of ts) byId.set(t.id, t); L.tracks = [...byId.values()]; HAB = null; fillGenres(); if (['pl', 'dupes', 'missing'].includes(filter.kind)) refilter(); else renderRows(); renderNav(); renderPanel(); if (W) drawWave(); }
 function fieldVal(t, f) { return f.startsWith('pl:') ? t.pl.includes(f.slice(3)) : f.startsWith('cue:') ? ((t.hot || {})[f.slice(4)] ?? null) : t[f]; }
 
 // ---------------------------------------------------------------- helpers
@@ -495,6 +498,13 @@ function drawFilters() {
 }
 const applyFilters = () => { paintFilterBtn(); refilter(); drawFilters(); };
 $('#dupall').addEventListener('click', reviewDupes);
+$('.np').addEventListener('dblclick', () => {
+  if (!playingId || !byId.get(playingId)) return;
+  cursor = playingId; selected = new Set([playingId]); anchor = playingId;
+  const i = view.indexOf(playingId), sc = $('#scroll');
+  if (i >= 0) { const y = i * ROW_H; if (y < sc.scrollTop || y + ROW_H > sc.scrollTop + sc.clientHeight) sc.scrollTop = Math.max(0, y - sc.clientHeight / 3); }
+  renderRows(); renderPanel();
+});
 $('#nav').addEventListener('click', (e) => { if (e.target.closest('#wordclean')) { e.stopPropagation(); openWordCleanup(); } }, true);
 // ---------------------------------------------------------------- clean up words: find near-duplicate comment words, merge them everywhere
 function lev(a, b, max) {
@@ -642,14 +652,16 @@ $('#fdrop').addEventListener('click', (e) => {
 $('#fdrop').addEventListener('change', (e) => { if (e.target.id === 'bmin' || e.target.id === 'bmax') { bpmF = {min:+$('#bmin').value || null, max:+$('#bmax').value || null}; paintFilterBtn(); refilter(); } });
 $('#fdrop').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { $('#fdrop').hidden = true; e.target.blur(); } });
 document.addEventListener('mousedown', (e) => { if (!$('#fdrop').hidden && !e.target.closest('.ffilt')) { $('#fdrop').hidden = true; $('#fbtn').setAttribute('aria-expanded', 'false'); } });
+let stickyFor = '';
 function refilter() {
+  if (stickyFor !== JSON.stringify(filter)) { STICKY = new Set(); stickyFor = JSON.stringify(filter); }
   fillGenres();
   const q = $('#q').value.trim().toLowerCase();
   let ts = L.tracks;
   if (filter.kind === 'untagged') ts = ts.filter((t) => !t.color || !t.stars);
   else if (filter.kind === 'mood') ts = ts.filter((t) => t.color === filter.value);
   else if (filter.kind === 'stars') ts = ts.filter((t) => t.stars === filter.value);
-  else if (filter.kind === 'pl') ts = ts.filter((t) => t.pl.includes(filter.value));
+  else if (filter.kind === 'pl') ts = ts.filter((t) => t.pl.includes(filter.value) || STICKY.has(t.id));
   else if (filter.kind === 'pending') ts = ts.filter((t) => t.pending.length);
   else if (filter.kind === 'added') { const cut = Date.now() - (L.settings.recentDays || 30) * 864e5; ts = ts.filter((t) => t.added && Date.parse(t.added.slice(0, 10)) >= cut); if (!sortBy.key) ts = [...ts].sort((a, b) => (b.added > a.added ? 1 : -1)); }
   else if (filter.kind === 'missing') ts = ts.filter((t) => MISSING.has(t.id));
@@ -678,9 +690,9 @@ function renderRows() {
     const t = byId.get(view[i]); if (!t) continue;
     const m = moodOf(t.color);
     const pls = t.pl.map(plName).join(', ');
-    html += `<div class="row${t.remove ? ' gone' : ''}${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
+    html += `<div class="row${filter.kind === 'pl' && !t.pl.includes(filter.value) ? ' outpl' : ''}${t.remove ? ' gone' : ''}${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
       <span class="bar" style="background:${m ? m.hex : '#2A2E37'}" title="${m ? esc(m.mood) : 'No mood'}"></span>
-      <span class="cell"><span class="t1">${esc(t.title)}</span>${t.remove ? '<span class="dupb miss">deleting on sync</span>' : filter.kind === 'dupes' && DUP().byId.get(t.id) ? (() => { const pl = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); return pl && pl.keep.id === t.id ? '<span class="dupb keep">⭐ keep</span>' : pl && pl.drop.includes(t) ? '<span class="dupb">duplicate</span>' : `<span class="dupb">${DUP().byId.get(t.id)}</span>`; })() : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
+      <span class="cell"><span class="t1">${esc(t.title)}</span>${t.remove ? '<span class="dupb miss">deleting on sync</span>' : filter.kind === 'dupes' && DUP().byId.get(t.id) ? (() => { const pl = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); return pl && pl.keep.id === t.id ? '<span class="dupb keep">⭐ keep</span>' : pl && pl.drop.includes(t) ? '<span class="dupb">duplicate</span>' : `<span class="dupb">${DUP().byId.get(t.id)}</span>`; })() : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${filter.kind === 'pl' && !t.pl.includes(filter.value) ? '<span class="dupb">removed from this playlist</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
       <span class="cell">${esc(t.genre)}</span>
       <span class="cell mono">${t.bpm ? esc(t.bpm) : '—'}</span>
       <span class="cell mono">${esc(camelot(t.key)) || '—'}</span>
@@ -873,7 +885,8 @@ function state(ts, fn) { const n = ts.filter(fn).length; return n === 0 ? '' : n
 let panelFor = null, noteOpen = null;
 function renderPanel() {
   const ts = sel(); const P = $('#panel'); syncWave();
-  const shown = ts.map((t) => t.id).join(','); if (shown !== panelFor) { panelFor = shown; P.scrollTop = 0; }
+  const shown = ts.map((t) => t.id).join(','); if (shown !== panelFor) { panelFor = shown; P.scrollTop = 0;
+    if (STICKY.size && ![...STICKY].every((id) => selected.has(id))) { STICKY = new Set([...STICKY].filter((id) => selected.has(id))); setTimeout(refilter); } }
   if (!ts.length) { renderCueBtns(); P.innerHTML = '<div class="empty">Click a track to tag it.<br><br><div class="help">Space play · double-click plays · J/K next/prev · 1–8 mood · 0 clear<br>⇧1 ⇧3 ⇧5 stars · Q W E R T pinned · A S D recent · P any playlist<br>C comment note · ←/→ 16 bars · ⌘Z undo · / search<br>N next · B previous · X shuffle · L auto-play</div></div>'; return; }
   const one = ts.length === 1 ? ts[0] : null;
   const cm = one ? moodOf(one.color) : null;
@@ -1004,8 +1017,9 @@ function googleGenre() {
 function removeFromPl(ts, pid) {
   ts = ts.filter((t) => t.pl.includes(pid)); if (!ts.length) return;
   const idx = view.indexOf(cursor), inView = filter.kind === 'pl' && filter.value === pid;
+  noSticky = true; for (const t of ts) STICKY.delete(t.id);
   return edit(ts.map((t) => ({id:t.id, field:'pl:' + pid, value:false})), 'Removed ' + (ts.length === 1 ? '“' + ts[0].title + '”' : ts.length + ' tracks') + ' from ' + plName(pid) + ' · ⌘Z undoes')
-    .then(() => { if (inView && view.length) { cursor = view[Math.min(Math.max(idx, 0), view.length - 1)]; selected = new Set([cursor]); anchor = cursor; renderRows(); renderPanel(); } });
+    .then(() => { noSticky = false; if (inView && view.length) { cursor = view[Math.min(Math.max(idx, 0), view.length - 1)]; selected = new Set([cursor]); anchor = cursor; renderRows(); renderPanel(); } });
 }
 function removeFromView() {
   if (filter.kind !== 'pl') return toast('Open a playlist to remove tracks from it');
@@ -1071,7 +1085,7 @@ $('#panel').addEventListener('click', (e) => {
   if (e.target.closest('#dupkeep')) { const t = sel()[0]; DUPKEEP.set(DUP().key.get(t.id), t.id); renderRows(); return renderPanel(); }
   if (e.target.closest('#dupclean')) { const t = sel()[0], p = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); if (p) return cleanDupes([p]).then(() => { renderNav(); }); }
   if (e.target.closest('#opennote')) { noteOpen = sel()[0].id; renderPanel(); const n = $('#note'); if (n) n.focus(); return; }
-  const ux = e.target.closest('[data-unpl]'); if (ux) return removeFromPl(sel(), ux.dataset.unpl);
+  const ux = e.target.closest('[data-unpl]'); if (ux) { const pid = ux.dataset.unpl, ts = sel().filter((t) => t.pl.includes(pid)); return edit(ts.map((t) => ({id:t.id, field:'pl:' + pid, value:false})), 'Removed from ' + plName(pid) + ' · ⌘Z undoes'); }
   const gl = e.target.closest('[data-goto]'); if (gl) return goPlaylist(gl.dataset.goto);
   if (e.target.closest('#googlegenre')) return googleGenre();
   const b = e.target.closest('button'); if (!b) return;

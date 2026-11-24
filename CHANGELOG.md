@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- In a playlist, taking the selected track out of it from the tag panel (playlist buttons or × in "In:") keeps it on screen, dimmed and marked "removed from this playlist", until you move to another track. ⌫ and right-click "Remove from…" still jump to the next track.
+- Double-click the track name in the player to open the playing track in the tag panel.
 - Clean up words (sidebar): finds comment words that look like the same thing (capitals, spaces, dashes, singular/plural, likely typos), you pick the spelling to keep and merge it on every track. Likely typos start unticked so you check them first. Also a list of every word with Rename and Remove (everywhere). Pending until Sync, undoable.
 - The highlighted choice in pickers (Add a word, genre, playlists, menus) is much easier to see.
 - Settings: changes are a draft until you click Save changes; Cancel (or Esc / clicking outside) asks before throwing them away.
