@@ -68,6 +68,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .lab .lnk{display:inline-flex;align-items:center;gap:6px;background:none;border:0;color:var(--text2);font-size:12px;cursor:pointer;padding:0}.lab .lnk:hover{color:var(--text)}
 .golink{background:none;border:0;padding:0;color:var(--text2);font:inherit;text-decoration:underline;text-decoration-color:#3A3F4A;text-underline-offset:2px;cursor:pointer}.golink:hover{color:var(--text);text-decoration-color:var(--text)}
 .stog{height:26px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:none;color:var(--text2);font-size:12px;cursor:pointer}.stog[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--panel2)}
+.cctab{margin-top:6px;border-collapse:collapse;font-size:12px}.cctab td,.cctab th{padding:3px 10px 3px 0;text-align:left;color:var(--text2)}.cctab th{color:var(--faint);font-weight:500}.cctab tr.best td{color:var(--text)}
 .ffilt{position:relative}.fbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);font-size:13px;white-space:nowrap;cursor:pointer}.fbtn.on{border-color:var(--text);color:var(--text)}
 #fdrop{position:absolute;top:32px;left:0;z-index:25;width:340px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .frow{display:flex;gap:6px;align-items:center;color:var(--muted)}.frow input{width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
@@ -132,6 +133,7 @@ aside{border-left:1px solid var(--line);background:var(--panel2);overflow:auto;p
 .cbox.chas .cbtn:hover,.cbox.cpend .cbtn:hover{filter:brightness(1.1)}
 .cdel{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;border:1px solid #3A3F4A;background:var(--panel);color:var(--text2);font-size:11px;line-height:13px;padding:0;cursor:pointer;display:none}
 .cbox.csug .cbtn{border-style:dashed;color:var(--text2)}.cbox.csug:nth-child(odd) .cbtn{border-color:#2DD4D9}.cbox.csug:nth-child(even) .cbtn{border-color:#FF9A2E}.cdel.cok{color:#3CCB5A}
+.cstep{position:absolute;bottom:-7px;width:16px;height:16px;border-radius:50%;border:1px solid #3A3F4A;background:var(--panel);color:var(--text2);font-size:12px;line-height:12px;padding:0;cursor:pointer;display:none;z-index:2}.cstep.l{left:-6px}.cstep.r{right:-6px}.cbox.csug:hover .cstep,.cstep:focus{display:block}.cstep:hover{color:var(--text);border-color:var(--text)}
 .hdtog{display:inline-flex;align-items:center;gap:6px}.hdtog[aria-pressed="true"]{background:var(--text);color:var(--panel2);border-color:var(--text)}
 .cbox.csug:hover .cdel,.cbox.chas:hover .cdel,.cbox.cpend:hover .cdel,.cdel:focus{display:block}.cdel:hover{color:var(--text);border-color:var(--text)}
 .pbtn.lbl{width:auto;padding:0 10px;gap:6px;display:inline-flex;align-items:center;border-radius:8px;font-size:12px}
@@ -1063,7 +1065,7 @@ function cueMarks() {
   for (const [name, at] of Object.entries(hot)) if (at !== null && at !== undefined)
     marks.push({t:at, kind:'hot', name, pending:pend.has('cue:' + name), what:pend.has('cue:' + name) ? 'set here, not synced yet' : 'hot cue in rekordbox'});
   // suggestions only when rekordbox has no hot cues for this track and you haven't set any
-  if (!W.has_hot && W.suggest && W.suggest.cues) for (const c of W.suggest.cues) if (hot[c.name] == null) marks.push({...c, kind:'suggest'});
+  if (!W.has_hot && W.suggest && W.suggest.cues) for (const c of stepped(t)) if (hot[c.name] == null) marks.push({...c, kind:'suggest'});
   return marks;
 }
 function renderCueBtns() {
@@ -1071,16 +1073,34 @@ function renderCueBtns() {
   $('#cuebtns').innerHTML = ['A', 'B', 'C', 'D'].map((n) => {
     const at = hot[n], has = at !== null && at !== undefined, cls = has ? (pend.has('cue:' + n) ? 'cpend' : 'chas') : '';
     const sg = !has && t && waveId === t.id ? cueMarks().find((m) => m.kind === 'suggest' && m.name === n) : null;
-    if (sg) return `<div class="cbox csug"><button class="cbtn" data-cuebtn="${n}" title="Suggested cue ${n}${sg.what ? ' (' + esc(sg.what) + ')' : ''}: click to play from it"><b>${n}</b><span class="ct">${fmtTime(sg.t)}</span></button><button class="cdel cok" data-cueok="${n}" data-t="${sg.t}" aria-label="Keep suggested cue ${n}" title="Keep it: make it a real cue ${n}">✓</button></div>`;
+    if (sg) return `<div class="cbox csug">${n === 'B' || n === 'D' ? `<button class="cstep l" data-step="-1" data-l="${n}" aria-label="Move suggested ${n} to the previous drop" title="Previous drop">‹</button><button class="cstep r" data-step="1" data-l="${n}" aria-label="Move suggested ${n} to the next drop" title="Next drop">›</button>` : ''}<button class="cbtn" data-cuebtn="${n}" title="Suggested cue ${n}${sg.what ? ' (' + esc(sg.what) + ')' : ''}: click to play from it"><b>${n}</b><span class="ct">${fmtTime(sg.t)}</span></button><button class="cdel cok" data-cueok="${n}" data-t="${sg.t}" aria-label="Keep suggested cue ${n}" title="Keep it: make it a real cue ${n}">✓</button></div>`;
     return `<div class="cbox ${cls}"><button class="cbtn" data-cuebtn="${n}" ${t ? '' : 'disabled'} title="${has ? 'Play from cue ' + n + (cls === 'cpend' ? ' (not synced yet)' : '') : 'Set cue ' + n + ' at the playhead'}"><b>${n}</b>${has ? `<span class="ct">${fmtTime(at)}</span>` : ''}</button>${has ? `<button class="cdel" data-cuedel="${n}" aria-label="Remove cue ${n}" title="Remove cue ${n}">×</button>` : ''}</div>`;
   }).join('');
 }
 $('#cuebtns').addEventListener('click', (e) => {
   const d = e.target.closest('[data-cuedel]'); if (d) return setCue(d.dataset.cuedel, null);
   const ok = e.target.closest('[data-cueok]'); if (ok) return setCue(ok.dataset.cueok, +ok.dataset.t);
+  const st = e.target.closest('[data-step]'); if (st) return stepSuggest(st.dataset.l, +st.dataset.step);
   const b = e.target.closest('[data-cuebtn]'); if (!b) return; const n = b.dataset.cuebtn, t = byId.get(waveId);
   if ((t && t.hot && t.hot[n] != null) || b.closest('.csug')) jumpCue(n); else cueAtPlayhead(n);
 });
+const SOVR = new Map();   // trackId -> {B: t, D: t} after stepping a suggestion with ‹ ›
+function stepped(t) {
+  const cs = (W.suggest.cues || []).map((c) => ({...c})), o = (t && SOVR.get(t.id)) || {}, d = W.down || [], at = (x) => d.findIndex((v) => v >= x - 0.01);
+  const set = (L, tt, what) => { const c = cs.find((x) => x.name === L); if (c) { c.t = tt; c.what = what; } else cs.push({name:L, t:tt, what}); };
+  if (o.B != null) { const i = at(o.B); set('B', o.B, 'drop (moved with ‹ ›)'); if (i >= 0) set('A', d[Math.max(0, i - 32)], '32 bars before B'); }
+  if (o.D != null) { const i = at(o.D), bi = at((cs.find((x) => x.name === 'B') || {}).t ?? 0); set('D', o.D, 'drop (moved with ‹ ›)'); if (i >= 0) set('C', d[Math.max(bi, i - 32)], '32 bars before D'); }
+  return cs.sort((a, b) => a.name.localeCompare(b.name));
+}
+function stepSuggest(L, dir) {
+  const t = byId.get(waveId); if (!t || !W || !W.suggest) return;
+  const drops = (W.suggest.drops || []).map((x) => x.t).sort((a, b) => a - b), cur = stepped(t), now = (cur.find((c) => c.name === L) || {}).t;
+  const other = (cur.find((c) => c.name === (L === 'B' ? 'D' : 'B')) || {}).t;
+  const ok = (x) => L === 'B' ? (other == null || x < other) : (other == null || x > other);
+  const nx = dir > 0 ? drops.find((x) => x > (now ?? -1) + 0.5 && ok(x)) : [...drops].reverse().find((x) => x < (now ?? 1e9) - 0.5 && ok(x));
+  if (nx == null) return toast('No ' + (dir > 0 ? 'later' : 'earlier') + ' drop for ' + L);
+  SOVR.set(t.id, {...(SOVR.get(t.id) || {}), [L]:nx}); drawWave(); renderCueBtns();
+}
 function snapBeat(t) {   // nearest beat on rekordbox's grid (quantize)
   const d = (W && W.down) || []; if (d.length < 2) return t;
   let i = d.findIndex((x) => x > t) - 1; if (i < 0) i = t < d[0] ? 0 : d.length - 2; i = Math.min(i, d.length - 2);
@@ -1367,6 +1387,8 @@ function openSettings() {
     const pr = PLR();
     h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Playback</div>
       <div class="krow"><span>Start new tracks at<div class="help">Your rekordbox cue first, else the suggested one, else the beginning.</div></span><span class="kkeys">${[['start', 'Beginning'], ['A', 'Cue A'], ['B', 'Cue B']].map(([v, l]) => `<button class="stog" data-start="${v}" aria-pressed="${pr.start === v}">${l}</button>`).join('')}</span></div>
+      <div class="krow"><span>Suggested cues<div class="help">Smart: D = the big drop (most energy after the biggest breakdown), C 32 bars before. B = the strongest earlier drop, or the first real one.</div></span><span class="kkeys">${[['smart-best', 'Smart · strongest B'], ['smart-first', 'Smart · first B'], ['classic', 'Classic']].map(([v, l]) => `<button class="stog" data-cuerule="${v}" aria-pressed="${(L.settings.cueRule || 'smart-best') === v}">${l}</button>`).join('')}</span></div>
+      <div class="krow" style="align-items:flex-start"><span>Check against your own cues<div class="help">Compares each rule with the B and D cues you set yourself (up to 400 tracks). Read-only.</div><div id="ccres"></div></span><span class="kkeys"><button class="stog" id="cuecheck">Run check</button></span></div>
       <div class="krow"><span>“Recently added” covers the last</span><span class="kkeys"><input id="rdays" type="number" min="1" max="365" value="${L.settings.recentDays || 30}" style="width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> days</span></div></div>`;
     h += '<div class="sec"><div class="help" style="margin:0">Keyboard shortcuts: click a key to change it, × to remove it, + key to add another.</div></div>';
     if (recording) h += `<div class="sec rec">Press the new key for <b>${esc(recording.label)}</b>… <span class="help">Esc cancels</span></div>`;
@@ -1436,6 +1458,20 @@ function openSettings() {
   m.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.start) { setPlayer({start:b.dataset.start}); return draw(); }
+    if (b.dataset.cuerule) { L.settings.cueRule = b.dataset.cuerule; await saveSettings({cueRule:b.dataset.cuerule}); WAVES.clear(); SOVR.clear(); const id = waveId; waveId = null; W = null; showWave(id); return draw(); }
+    if (b.id === 'cuecheck') {
+      b.disabled = true; b.textContent = 'Checking…'; m.querySelector('#ccres').innerHTML = '<div class="help">Reading your analysis files, this can take a minute…</div>';
+      try {
+        const r = await api('/api/cuecheck', {}); const names = {'smart-best':'Smart · strongest B', 'smart-first':'Smart · first B', classic:'Classic'};
+        let h = r.checked ? `<div class="help" style="margin-top:6px">${r.checked} of your ${r.with_cues} cued tracks checked. Match = within 1 bar.</div><table class="cctab"><tr><th></th><th>B</th><th>D</th><th>too early</th><th>too late</th></tr>`
+          + Object.entries(r.rules).map(([k, v]) => `<tr${k === r.best ? ' class="best"' : ''}><td>${names[k]}${k === r.best ? ' ★' : ''}</td><td>${v.B ?? '–'}%</td><td>${v.D ?? '–'}%</td><td>${v.early}</td><td>${v.late}</td></tr>`).join('') + '</table>'
+          : '<div class="help">No tracks with your own B or D cues and rekordbox analysis found.</div>';
+        if (r.examples.length) h += '<div class="help" style="margin-top:6px">Misses with the smart rule (yours → suggested):<br>' + r.examples.slice(0, 8).map((x) => esc(x.artist + ' – ' + x.title) + ' · ' + x.cue + ' ' + fmtTime(x.yours) + ' → ' + fmtTime(x.suggested)).join('<br>') + '</div>';
+        if (r.checked && r.best !== (L.settings.cueRule || 'smart-best')) h += `<button class="stog" data-cuerule="${r.best}" style="margin-top:6px">Use ${names[r.best]}</button>`;
+        m.querySelector('#ccres').innerHTML = h;
+      } catch (err) { m.querySelector('#ccres').innerHTML = '<div class="help">Check failed: ' + esc(err.message) + '</div>'; }
+      b.disabled = false; b.textContent = 'Run check'; return;
+    }
     if (b.dataset.wrow) { const w = WS(); w.rows[b.dataset.wrow] = !w.rows[b.dataset.wrow]; return saveWords(w); }
     if (b.id === 'hidegen') { const w = WS(); w.hideGenres = !w.hideGenres; return saveWords(w); }
     if (b.dataset.unhide) { const w = WS(); w.hidden = w.hidden.filter((x) => x !== b.dataset.unhide); return saveWords(w); }

@@ -378,7 +378,138 @@ def read_wave(rel, cols=1000):
     return out
 
 
-def suggest_cues(w, phrase_bars=32):
+def bar_energy(w, down):
+    cols, dur = w.get("cols") or [], w.get("dur") or 0
+    if not cols or not dur:
+        return []
+    n, e = len(cols), []
+    for b in range(len(down)):
+        a = int(down[b] / dur * n)
+        z = int((down[b + 1] if b + 1 < len(down) else dur) / dur * n)
+        seg = [c[0] for c in cols[a:max(z, a + 1)]]
+        e.append(sum(seg) / len(seg) if seg else 0)
+    return e
+
+
+def drop_candidates(w, down):
+    """Every place that could be a drop, scored: how hard it hits x how long and deep the breakdown before it was."""
+    e = bar_energy(w, down)
+    if not e:
+        return []
+    hi = sorted(e)[int(len(e) * 0.9)] or 1
+    phr = w.get("phr") or []
+    near = lambda t: min(range(len(down)), key=lambda i: abs(down[i] - t))
+    cand = {near(p["t"]): "phrase" for i, p in enumerate(phr)
+            if p["name"] == "Chorus" and i > 0 and phr[i - 1]["name"] not in ("Chorus", "Intro")}
+    for b in range(4, len(e) - 4):
+        after, before = sum(e[b:b + 4]) / 4, sum(e[b - 4:b]) / 4
+        if after >= 0.75 * hi and before < 0.8 * after and b not in cand:
+            if not any(abs(b - c) < 8 for c in cand):
+                cand[b] = "energy"
+    out = []
+    for b, src in cand.items():
+        if b < 1 or b >= len(e):
+            continue
+        loud = sum(e[b:b + 16]) / max(1, len(e[b:b + 16])) / hi
+        dip = 0          # bars of breakdown right before (small blips allowed)
+        for k in range(b - 1, max(-1, b - 65), -1):
+            if e[k] < 0.75 * loud * hi:
+                dip = b - k
+            elif b - k - dip > 2:
+                break
+        pre = e[max(0, b - 16):b]
+        depth = max(0.0, 1 - (sum(pre) / len(pre)) / (loud * hi)) if pre and loud else 0
+        if loud < 0.6 or dip < 2:
+            continue
+        if max(e[:max(0, b - dip)], default=0) < 0.75 * hi:   # nothing loud before the breakdown: that's the intro kicking in
+            continue
+        out.append({"bar": b, "t": down[b], "src": src, "dip": dip,
+                    "score": round(loud * (1 + depth) * (1 + min(dip, 32) / 32), 3)})
+    return sorted(out, key=lambda c: c["bar"])
+
+
+def suggest_smart(w, b_rule="best", phrase_bars=32):
+    """D = the big drop (strongest candidate), C = 32 bars before. B = a drop before C (strongest, or the first real one), A = 32 before B."""
+    down = w.get("down") or []
+    if len(down) < 2 * phrase_bars:
+        return {"error": "track too short or no beat grid"}
+    cands = drop_candidates(w, down)
+    if not cands:
+        return {"error": "no clear drop found", "drops": []}
+    d = max(cands, key=lambda c: c["score"])
+    before = [c for c in cands if c["bar"] <= d["bar"] - phrase_bars and c["dip"] >= 4]
+    flags = []
+    if before:
+        b = max(before, key=lambda c: c["score"]) if b_rule == "best" else before[0]
+    else:   # the big drop comes early: it's B, and D is the best one after it
+        after = [c for c in cands if c["bar"] >= d["bar"] + phrase_bars]
+        b, d = d, (max(after, key=lambda c: c["score"]) if after else None)
+    cues = [{"name": "A", "t": down[max(0, b["bar"] - phrase_bars)], "bar": max(0, b["bar"] - phrase_bars) + 1, "what": f"{phrase_bars} bars before drop B"},
+            {"name": "B", "t": b["t"], "bar": b["bar"] + 1, "what": "drop" + (" (after a " + str(b["dip"]) + "-bar breakdown)" if b["dip"] else "")}]
+    if b["bar"] < phrase_bars:
+        flags.append(f"drop B is only {b['bar']} bars in: A set to bar 1")
+    if d:
+        c = max(b["bar"], d["bar"] - phrase_bars)
+        cues += [{"name": "C", "t": down[c], "bar": c + 1, "what": f"{phrase_bars} bars before the big drop"},
+                 {"name": "D", "t": d["t"], "bar": d["bar"] + 1, "what": "the big drop"}]
+    else:
+        flags.append("only one big drop found: C and D left empty")
+    return {"cues": cues, "method": "smart-" + b_rule, "flags": flags,
+            "drops": [{"bar": x["bar"] + 1, "t": x["t"], "score": x["score"]} for x in cands]}
+
+
+def suggest_cues(w, phrase_bars=32, rule=None):
+    rule = rule or CUE_RULE.get("rule", "smart-best")
+    if rule.startswith("smart"):
+        r = suggest_smart(w, "first" if rule.endswith("first") else "best", phrase_bars)
+        if r.get("cues") or rule == "smart-only":
+            return r
+    r = suggest_classic(w, phrase_bars)
+    if "drops" not in r:
+        down = w.get("down") or []
+        r["drops"] = [{"bar": x["bar"] + 1, "t": x["t"], "score": x["score"]} for x in drop_candidates(w, down)] if len(down) > 8 else []
+    return r
+
+
+CUE_RULE = {"rule": "smart-best"}
+
+
+def cue_check(tracks, limit=400):
+    """Compare suggestions with the B and D hot cues you set yourself. Read-only."""
+    import random
+    mine = [t for t in tracks.values() if t.get("_anlz") and ("B" in t.get("_hot", {}) or "D" in t.get("_hot", {}))]
+    random.Random(1).shuffle(mine)
+    rules = ["classic", "smart-first", "smart-best"]
+    res = {r: {"B": [0, 0], "D": [0, 0], "early": 0, "late": 0} for r in rules}
+    worst, checked = [], 0
+    for t in mine[:limit]:
+        w = wave_for(t)
+        down = w.get("down") or []
+        if w.get("error") or len(down) < 64:
+            continue
+        checked += 1
+        barlen = (down[-1] - down[0]) / max(1, len(down) - 1)
+        for r in rules:
+            sg = {c["name"]: c["t"] for c in (suggest_cues(w, rule=r if r != "classic" else "classic").get("cues") or [])}
+            for L in ("B", "D"):
+                you = t["_hot"].get(L)
+                if you is None:
+                    continue
+                res[r][L][1] += 1
+                got = sg.get(L)
+                if got is not None and abs(got - you) <= barlen * 1.1:
+                    res[r][L][0] += 1
+                elif got is not None:
+                    res[r]["early" if got < you else "late"] += 1
+                    if r == "smart-best" and len(worst) < 12:
+                        worst.append({"title": t["title"], "artist": t["artist"], "cue": L, "yours": round(you, 1), "suggested": round(got, 1)})
+    pct = lambda a: round(100 * a[0] / a[1]) if a[1] else None
+    summary = {r: {"B": pct(v["B"]), "D": pct(v["D"]), "Bn": v["B"][1], "Dn": v["D"][1], "early": v["early"], "late": v["late"]} for r, v in res.items()}
+    best = max(rules, key=lambda r: (summary[r]["B"] or 0) + (summary[r]["D"] or 0))
+    return {"checked": checked, "with_cues": len(mine), "rules": summary, "best": best, "examples": worst}
+
+
+def suggest_classic(w, phrase_bars=32):
     """Hot cues A-D: B = drop 1, A = 32 bars before; D = drop 2, C = 32 bars before.
     Drops come from rekordbox's phrase analysis (a chorus that follows a build or breakdown);
     when that isn't there, from the biggest energy jumps in the waveform, on the beat grid."""
@@ -714,6 +845,8 @@ class Handler(BaseHTTPRequestHandler):
         S = self.state
         try:
             b = self._body()
+            if u.path == "/api/cuecheck":   # slow (reads analysis files), so outside the lock
+                return self._json(cue_check(S.tracks, int(b.get("limit", 400))))
             with S.lock:
                 if u.path == "/api/edit":
                     self._json({"tracks": S.edit(b.get("edits", [])), "pending": S.pending_count()})
@@ -730,6 +863,8 @@ class Handler(BaseHTTPRequestHandler):
                         S.settings["player"] = {"shuffle": bool(pl.get("shuffle")), "auto": bool(pl.get("auto", True)), "tag": bool(pl.get("tag")),
                                                 "start": pl.get("start") if pl.get("start") in ("start", "A", "B") else "B",
                                                 "vol": max(0.0, min(1.0, float(pl.get("vol", 1))))}
+                    if b.get("cueRule") in ("classic", "smart-first", "smart-best"):
+                        S.settings["cueRule"] = CUE_RULE["rule"] = b["cueRule"]
                     if "recentDays" in b:
                         S.settings["recentDays"] = max(1, min(365, int(b["recentDays"] or 30)))
                     if "keys" in b and isinstance(b["keys"], dict):
@@ -819,6 +954,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     print(f"DJ Library {VERSION}. Reading your rekordbox library...")
     Handler.state = State()
+    CUE_RULE["rule"] = Handler.state.settings.get("cueRule", "smart-best")
     print(f"{len(Handler.state.tracks):,} tracks, {len(Handler.state.playlists)} playlists, "
           f"{Handler.state.pending_count()} pending edits.")
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
