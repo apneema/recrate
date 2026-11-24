@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.17.0 (Nov 23, 2026)
 - Smarter suggested cues: D = the big drop (strongest drop after the biggest breakdown), C 32 bars before; B = the strongest earlier drop (or the first real one), A 32 bars before. An intro kicking in no longer counts as a drop.
 - ‹ › on the suggested B and D buttons step to the previous / next drop the app found; A and C follow, 32 bars before.
 - Settings → Playback → Suggested cues: Smart · strongest B / Smart · first B / Classic, plus "Check against your own cues": compares each rule with the B and D cues you set yourself (up to 400 tracks, read-only) and offers the best one.
