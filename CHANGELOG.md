@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- Docs: README rewritten as an install guide; full user manual in docs/GUIDE.md (every panel, tagging, Tag mode, cues, syncing, settings, all shortcuts, troubleshooting, restoring a backup).
 - ✓ to the right of the cue buttons keeps all suggested cues in one click (greyed out when there are none). ⌘Z undoes.
 - Fix: a word you add with C that's also a genre name (e.g. "Indie") now shows on the track and in Recent. Genre-name hiding only applies to the Top and Genre suggestion rows; your own hidden-words list still hides everywhere.
 

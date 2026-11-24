@@ -1,61 +1,62 @@
 # DJ Library
 
-Tag a rekordbox library fast (mood color, energy stars, playlists, comments) and sync it straight back into rekordbox v6, then on to the XDJ-AZ.
+A fast tagging app for a **rekordbox** library on the Mac. Set mood colours, energy stars, playlists, comment words and hot cues with single keystrokes, then sync it all back into rekordbox (and from there to your CDJs / XDJ).
 
-Reads rekordbox's own database and analysis (waveforms, beat grid, phrases). Edits wait as "pending" until you press **Sync**, which runs only with rekordbox closed, backs up `master.db` first, and mirrors comment / stars / mood into the MP3 tags.
+- Reads rekordbox's own database and analysis: waveforms, beat grid, phrases, cues.
+- Nothing touches rekordbox until you press **Sync**. Sync backs up rekordbox first and also writes the tags into the MP3 files.
+- Runs entirely on your Mac. Updates itself from GitHub each time you open it.
 
-## Setup (once per Mac)
+**→ Full manual: [docs/GUIDE.md](docs/GUIDE.md)**
 
-1. Install **Python 3.13** from [python.org](https://www.python.org/downloads/macos/), then run *Install Certificates.command* from the Python folder in Applications.
-2. Install the two libraries:
+## What you need
+
+- A Mac with **rekordbox 6** (7 should work but isn't tested) and its library already analysed
+- **Python 3.13**
+- Apple's **Command Line Tools** (gives you `git` and builds the app window)
+- Access to this GitHub repo (it's private; ask the owner to add you)
+
+## Install (once)
+
+1. **Command Line Tools**: open Terminal and run `xcode-select --install`. If it says they're already installed, you're good.
+2. **Python 3.13**: download it from [python.org](https://www.python.org/downloads/macos/) and install. Then open *Applications → Python 3.13* and double-click **Install Certificates.command**.
+3. **Sign in to GitHub** (needed because the repo is private). Easiest: `brew install gh` then `gh auth login`. Or create a classic token with `repo` access on GitHub and paste it when git asks for a password.
+4. **Get the app** and its two libraries:
    ```
-   python3.13 -m pip install -r requirements.txt
+   git clone https://github.com/apneema/djlib.git ~/Music/djlib
+   python3.13 -m pip install -r ~/Music/djlib/requirements.txt
    ```
-3. Clone this repo to `~/Music/djlib`.
-4. Drag **DJ Library.app** to the Dock. First launch: right-click → Open (it isn't signed by Apple).
+5. In Finder, open `~/Music/djlib`, drag **DJ Library.app** to your Dock.
+6. **First launch**: right-click the app → **Open** → Open (it isn't signed by Apple, so macOS asks once). It then builds its window, which takes about 30 seconds, and opens.
+7. If your music is on an external drive and a track won't play, allow access: **System Settings → Privacy & Security → Files and Folders → DJ Library → Removable Volumes**.
 
-## Using it
+## Every day
 
-Open **DJ Library** from the Dock. It updates itself from GitHub, starts, and opens in its own window. **Quit** in the top bar, closing the window, or Cmd+Q stops it; unsynced edits are kept.
+Open **DJ Library** from the Dock. Tag. When you're done, **quit rekordbox** and press **Sync to rekordbox**. Open rekordbox to see the changes, and export to USB as usual.
 
-The window is a small native Mac app, built on your Mac the first time (needs Apple's Command Line Tools, which git already installed). If that build fails, it opens in a Chrome window instead; the reason is in `data/launcher.log`. To force Chrome, create an empty file `data/use-chrome`.
+Start with the [Quick start](docs/GUIDE.md#quick-start) in the manual.
 
-Without the app: `python3.13 app.py`, then open http://localhost:8765.
+## Updating
 
-| Key | Does |
-| --- | --- |
-| Space / double-click | Play |
-| J / K | Next / previous track |
-| 1–8, 0 | Mood (Romantic, Aggro, Groovy, Poppy, Organic, Fresh, Moody, Dark), clear |
-| ⇧1 ⇧3 ⇧5, ⇧0 | Stars, clear |
-| Q W E R T | Pinned playlists (📌 in the sidebar) |
-| A S D | Last 3 playlists added to |
-| P | Any playlist (search, create) |
-| C | Add a comment word |
-| G | Change genre |
-| ← / → | Jump 16 bars |
-| ⌘Z | Undo |
-| N / B | Next / previous track |
-| X / L | Shuffle / auto-play on or off |
-
-Double-click the title, artist or genre in the tag panel to edit them. The 🔍 next to them Googles the track's genre.
-
-Cues: right-click the waveform to set, move or remove hot cues A–D (snapped to the beat), or ⌥A–⌥D at the playhead. They're written to rekordbox on Sync.
-
-These are the defaults. Change any of them, or add your own (a specific playlist, a comment word, mood + stars in one press, jump to a cue), under ⚙ Settings.
-
-## Where things live
-
-- Your settings and unsynced edits: `data/` (not in git)
-- rekordbox backups: `~/Music/rb_backups` (last 10 kept)
-- Tests for writing into rekordbox: `tools/rbtest.py` (color, stars, comment, playlist) and `tools/rbcues.py` (hot cues)
+Automatic: each time you open the app it pulls the latest version (gives up after 5 seconds if you're offline). To get an update that just came out, **Quit** and reopen. The first open after a big update can take a little longer.
 
 ## Roll back
 
+Each version is one commit called `DJ Library 1.x.x: …`.
 ```
-git log --oneline        # each version is one commit, named "DJ Library 1.x.x: …"
-git checkout <id>        # run that version
+cd ~/Music/djlib
+git log --oneline        # find the version you want
+git checkout <id>        # run that version (the app won't auto-update while you're on it)
 git checkout main        # back to the latest
 ```
+What changed in each version: [CHANGELOG.md](CHANGELOG.md).
+
+## Where things live
+
+| What | Where |
+| --- | --- |
+| Your settings, shortcuts, unsynced edits | `~/Music/djlib/data/` (never uploaded) |
+| rekordbox backups (one per Sync, last 10 kept) | `~/Music/rb_backups/` |
+| Launch / error log | `~/Music/djlib/data/launcher.log` |
+| Manual | [docs/GUIDE.md](docs/GUIDE.md) |
 
 Built with Claude.
