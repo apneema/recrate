@@ -1001,6 +1001,8 @@ class Handler(BaseHTTPRequestHandler):
                                                "rows": {k: bool((w.get("rows") or {}).get(k, True)) for k in ("top", "genre", "recent")}}
                     if "recentWords" in b and isinstance(b["recentWords"], list):
                         S.settings["recentWords"] = [str(x)[:60] for x in b["recentWords"]][:12]
+                    if "filters" in b and isinstance(b["filters"], dict) and len(json.dumps(b["filters"])) < 20000:
+                        S.settings["filters"] = b["filters"]   # column filters: stay on across views and restarts
                     if "collapsed" in b:
                         S.settings["collapsed"] = [str(x) for x in b["collapsed"]][:200]
                     S._save("settings.json", S.settings)

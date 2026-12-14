@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- Right-click a column header to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one), Comment (contains, or empty). Click Playlists to filter too. Filters stay on in every playlist and view and are still on next time you open the app. Active filters show as chips above the list, each with ×, plus Clear all; filtered columns get a dot.
+- Bitrate: the tag panel shows the track's kbps next to BPM, in amber when it's under 320. The BPM / Key filter has a Bitrate row: 320 kbps and up, or Under 320 kbps.
+
 ## 1.20.0 (Nov 24, 2026)
 - Sync to rekordbox: the Write N changes button is also at the top, so you don't have to scroll past a long list.
 - In a playlist, taking the selected track out of it from the tag panel (playlist buttons or × in "In:") keeps it on screen, dimmed and marked "removed from this playlist", until you move to another track. ⌫ and right-click "Remove from…" still jump to the next track.
