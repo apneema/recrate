@@ -72,6 +72,7 @@ Select one track, or several to tag them all at once (the panel says *"Tagging 5
 ### Track info
 - **Title, artist**: double-click to edit. Enter saves, Esc cancels.
 - **Genre**: double-click it, or press **G**. You pick from the genres you already use (most used first, type to narrow). **+ New genre** appears only if what you typed doesn't exist. With several tracks selected it sets the genre on all of them.
+- **File**: after the BPM you'll see an MP3's bitrate (amber when it's under 320 kbps), or the format (WAV, FLAC, AIFF, M4A…) when it isn't an MP3.
 - **🔍** (bottom right of the info) Googles *"title artist genre"* to see how the track is usually classified.
 
 ### Mood (keys 1–8, 0 clears)
@@ -159,6 +160,9 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 - **Search** ( / ): artist, title, label, comment, genre.
 - **Genre box** (next to the list title): click for your genres with counts, type to narrow, tick as many as you like. **×** clears.
 - **BPM / Key**: a BPM range (or ±3% / ±6% around what's playing), Camelot keys, or **Mixes with playing track** (same key, ±1, and the A/B swap).
+- **File** (in the BPM / Key box): **MP3 320**, **MP3 under 320**, or **Not MP3**.
+- **Right-click a column header** to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one; a plain click works here too), Comment (contains, or empty).
+- Filters **stay on** as you move between playlists and views, and are still on next time you open the app. Whatever's on shows as chips above the list (× clears one, **Clear all** clears everything), and filtered columns get a dot.
 - These all combine with each other and with whatever is selected in the sidebar.
 - **Duplicates**: see [Duplicates and deleting](#duplicates-and-deleting).
 - **Missing files**: tracks whose file isn't where rekordbox expects. If a whole drive is unplugged you'll see one *"isn't connected"* note instead.

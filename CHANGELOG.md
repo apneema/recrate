@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.21.0 (Dec 14, 2026)
 - Right-click a column header to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one), Comment (contains, or empty). Click Playlists to filter too. Filters stay on in every playlist and view and are still on next time you open the app. Active filters show as chips above the list, each with ×, plus Clear all; filtered columns get a dot.
 - File quality: the tag panel shows an MP3's kbps next to BPM (amber when it's under 320), or the format (WAV, FLAC, AIFF, M4A…) when it isn't an MP3. The BPM / Key filter has a File row: MP3 320, MP3 under 320, or Not MP3.
 
