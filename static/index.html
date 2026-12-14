@@ -108,7 +108,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop{position:fixed;z-index:40;width:280px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
-.kbps.low{color:#E0B341}
+.kbps.low{color:#E0B341}.kbps.fmt{color:var(--text);border:1px solid #3A3F4A;border-radius:4px;padding:0 5px;font-size:12px;font-weight:600}
 .row{position:absolute;left:0;right:0;height:44px;border-bottom:1px solid var(--line2);cursor:default;user-select:none}
 .row.sel{background:var(--sel)}.row.cursor{box-shadow:inset 2px 0 0 var(--text)}
 .row .bar{height:28px;border-radius:3px}
@@ -504,7 +504,7 @@ function drawFilters() {
   let h = `<div class="navh" style="padding:0 0 6px">BPM</div><div class="frow"><input id="bmin" type="number" placeholder="min" value="${bpmF.min || ''}"> – <input id="bmax" type="number" placeholder="max" value="${bpmF.max || ''}">`;
   h += `<button class="stog" data-bq="3" ${pb ? '' : 'disabled'} title="${pb ? 'Around ' + pb + ' BPM' : 'Play a track first'}">±3%</button><button class="stog" data-bq="6" ${pb ? '' : 'disabled'}>±6%</button></div>`;
   h += `<div class="navh" style="padding:10px 0 6px">Key</div><div class="kgrid">${CAM.slice().sort((a, b) => (a.slice(-1) > b.slice(-1) ? 1 : a.slice(-1) < b.slice(-1) ? -1 : parseInt(a) - parseInt(b))).map((k) => `<button class="stog" data-k="${k}" aria-pressed="${keyF.has(k)}">${k}</button>`).join('')}</div>`;
-  h += `<div class="navh" style="padding:10px 0 6px">Bitrate</div><div class="frow">${Object.entries(KBPS).map(([k, v]) => `<button class="stog" data-kb="${k}" aria-pressed="${colF.kbps === k}">${v}</button>`).join('')}</div>`;
+  h += `<div class="navh" style="padding:10px 0 6px">File</div><div class="frow">${Object.entries(KBPS).map(([k, v]) => `<button class="stog" data-kb="${k}" aria-pressed="${colF.kbps === k}">${v}</button>`).join('')}</div>`;
   h += `<div class="frow" style="margin-top:8px"><button class="stog" id="kmix" ${pk ? '' : 'disabled'} title="${pk ? 'Same key, ±1, and the A/B swap of ' + pk : 'Play a track with a key first'}">Mixes with playing track${pk ? ' (' + pk + ')' : ''}</button><span style="flex:1"></span><button class="stog" id="fclear">Clear</button></div>`;
   $('#fdrop').innerHTML = h;
 }
@@ -514,7 +514,8 @@ const applyFilters = () => { paintFilterBtn(); refilter(); drawFilters(); saveFi
 // They stay on as you move between playlists and views, and are saved, so they're still on next time you open the app.
 const COLF0 = () => ({title:'', stars:[], added:0, pl:'', comment:'', cmtEmpty:false, kbps:''});
 let colF = COLF0(), cdropCol = null, filtersLoaded = false, saveFT;
-const KBPS = {'320':'320 kbps and up', 'lt320':'Under 320 kbps'};
+const KBPS = {'320':'MP3 320', 'lt320':'MP3 under 320', 'notmp3':'Not MP3'};
+const fmtOf = (t) => { const m = /\.([a-z0-9]{2,5})$/i.exec(t.path || ''); return m ? m[1].toUpperCase() : ''; };
 function colFilter(ts) {
   const f = colF;
   if (f.title) { const q = f.title.toLowerCase(); ts = ts.filter((t) => (t.title + ' ' + t.artist).toLowerCase().includes(q)); }
@@ -523,7 +524,9 @@ function colFilter(ts) {
   if (f.pl === 'none') ts = ts.filter((t) => !t.pl.length); else if (f.pl === 'any') ts = ts.filter((t) => t.pl.length);
   if (f.cmtEmpty) ts = ts.filter((t) => !t.comment.trim());
   else if (f.comment) { const q = f.comment.toLowerCase(); ts = ts.filter((t) => t.comment.toLowerCase().includes(q)); }
-  if (f.kbps === '320') ts = ts.filter((t) => t.bitrate >= 320); else if (f.kbps === 'lt320') ts = ts.filter((t) => t.bitrate && t.bitrate < 320);
+  if (f.kbps === '320') ts = ts.filter((t) => fmtOf(t) === 'MP3' && t.bitrate >= 320);
+  else if (f.kbps === 'lt320') ts = ts.filter((t) => fmtOf(t) === 'MP3' && t.bitrate < 320);
+  else if (f.kbps === 'notmp3') ts = ts.filter((t) => fmtOf(t) !== 'MP3');
   return ts;
 }
 // every filter that's on, as [label, value, clear]
@@ -538,13 +541,13 @@ function activeFilters() {
   if (f.pl) a.push(['Playlists', f.pl === 'none' ? 'in none' : 'in at least one', () => { f.pl = ''; }]);
   if (f.cmtEmpty) a.push(['Comment', 'empty', () => { f.cmtEmpty = false; }]);
   else if (f.comment) a.push(['Comment', '“' + f.comment + '”', () => { f.comment = ''; }]);
-  if (f.kbps) a.push(['Bitrate', KBPS[f.kbps], () => { f.kbps = ''; }]);
+  if (f.kbps) a.push(['File', KBPS[f.kbps], () => { f.kbps = ''; }]);
   return a;
 }
 function paintChips() {
   const a = activeFilters(), el = $('#chips');
   el.hidden = !a.length;
-  el.innerHTML = a.map(([k, v], i) => `<span class="chip${k === 'Bitrate' && colF.kbps === 'lt320' ? ' warn' : ''}"><b>${esc(k)}</b> ${esc(v)}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`).join('')
+  el.innerHTML = a.map(([k, v], i) => `<span class="chip${k === 'File' && colF.kbps === 'lt320' ? ' warn' : ''}"><b>${esc(k)}</b> ${esc(v)}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`).join('')
     + (a.length > 1 ? '<button class="golink" id="chipsclear">Clear all</button>' : '');
   const on = {title:!!colF.title, genre:genreF.size > 0, bpm:!!(bpmF.min || bpmF.max), key:keyF.size > 0, stars:colF.stars.length > 0, added:!!colF.added, pl:!!colF.pl, comment:!!(colF.comment || colF.cmtEmpty)};
   document.querySelectorAll('.cols [data-col]').forEach((b) => b.classList.toggle('filt', !!on[b.dataset.col]));
@@ -1015,7 +1018,7 @@ function renderPanel() {
   }
   h += `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
   const meta = (f, v, empty) => `<span class="meta${v ? '' : ' none'}" data-meta="${f}" title="Double-click to edit">${esc(v || empty)}</span>`;
-  h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}${one.bitrate ? ` · <span class="kbps${one.bitrate < 320 ? ' low' : ''}" title="${one.bitrate < 320 ? 'Under 320 kbps' : 'Bitrate'}">${one.bitrate} kbps</span>` : ''}</div>`
+  h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}${(() => { const f = fmtOf(one); if (f && f !== 'MP3') return ` · <span class="kbps fmt" title="Not an MP3">${esc(f)}</span>`; return one.bitrate ? ` · <span class="kbps${one.bitrate < 320 ? ' low' : ''}" title="${one.bitrate < 320 ? 'MP3 under 320 kbps' : 'MP3'}">${one.bitrate} kbps</span>` : ''; })()}</div>`
            : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${(() => { const gs = new Set(ts.map((x) => x.genre || '')); return gs.size === 1 ? meta('genre', [...gs][0], 'No genre') : meta('genre', 'Genre: ' + gs.size + ' different', ''); })()}</div>`;
   if (one) h += `<button class="gglbtn" id="googlegenre" title="Google this track's genre" aria-label="Google this track's genre"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>`;
   h += '</div>';
