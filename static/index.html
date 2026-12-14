@@ -1317,7 +1317,7 @@ function openAddWord() {   // C: type a word, Enter applies it to the selected t
 }
 function drawWords() {
   const box = $('#vsug'), inp = $('#addvibe'); if (!box || !inp) return;
-  const raw = inp.value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase(), every = allWords(), ws = every.filter((w) => !hiddenWord(w.word) || w.word.toLowerCase() === q);
+  const raw = inp.value.trim().replace(/\s+/g, ' '), q = raw.toLowerCase(), every = allWords(), ws = every.filter((w) => !hiddenWord(w.word, !!q) || w.word.toLowerCase() === q);   // typing: only your hidden list hides, so a genre-name word like Ambient still shows
   const starts = ws.filter((w) => w.word.toLowerCase().startsWith(q)), has = ws.filter((w) => !w.word.toLowerCase().startsWith(q) && w.word.toLowerCase().includes(q));
   vOpts = [...starts, ...has].slice(0, q ? 8 : 10);
   if (raw && !every.some((w) => w.word.toLowerCase() === q)) vOpts.push({word:raw, n:0, isNew:true});
