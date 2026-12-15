@@ -164,6 +164,7 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 - **Right-click a column header** to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one; a plain click works here too), Comment (contains, or empty).
 - **Each view has its own filters** (Collection, Untagged, each playlist…), so opening a playlist shows everything in it. Filters are saved, so they're still there next time. Whatever's on shows as chips above the list (× clears one, **Clear all** clears everything), and filtered columns get a dot.
 - **Filters on / off** (left of the chips) turns this view's filters off for now; one click brings them back. A filter that can't apply in a view (Playlists inside a playlist, Added inside Recently added) is greyed "not used here".
+- **Select several**: tick the checkbox on a row (shift-click a checkbox to tick everything in between), or the header checkbox / **⌘A** for the whole list. A bar above the list then offers Add to playlist, Remove from this playlist, Set genre, Delete, Revert and Clear selection; mood, energy, stars and words in the panel apply to all of them.
 - **Back / forward**: ‹ › next to the list title, **⌘[ / ⌘]**, or your mouse's side buttons. Back returns to the view you came from with its filters, search, sort, track and scroll exactly as you left them.
 - These all combine with each other and with whatever is selected in the sidebar.
 - **Duplicates**: see [Duplicates and deleting](#duplicates-and-deleting).

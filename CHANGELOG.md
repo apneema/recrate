@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.24.0 (Dec 14, 2026)
 - Multi-select: a checkbox on every row (shows on hover, or always once more than one track is selected). Click it to tick or untick without losing the rest; shift-click a checkbox to tick everything between. The header checkbox and **⌘A** select every track in the list (⌘A in a text box still selects the text). Shift-click and ⌘-click on rows work as before.
 - Bulk bar: with more than one track selected, a bar above the list shows how many and gives **Add to playlist…**, **Remove from “this playlist”**, **Set genre…**, **Delete…**, **Revert changes** and **Clear selection**. Mood, energy, stars and words in the panel already apply to every selected track. ⌘Z undoes a bulk change in one step.
 
