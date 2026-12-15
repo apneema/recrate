@@ -1,12 +1,17 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- Back and forward: ‹ › next to the list title, ⌘[ / ⌘], or your mouse's back/forward buttons. Back takes you to the view you were in with its filters exactly as they were, the same search and sort, the same track, and the same scroll position.
+- Each view keeps its own filters: Collection, Untagged, every playlist and so on. Opening a playlist shows everything in it; set filters there and they're kept for that playlist. Still saved between sessions.
+- Filters on / off: one click (left of the chips) turns this view's filters off for now; click again to bring them back.
+- A filter that can't apply in a view (Playlists inside a playlist, Added inside Recently added, Stars inside a stars view) is set aside there, shown greyed "not used here".
+- When filters hide everything: "No tracks to show · N hidden by this view's filters · Show them".
 - Add a word: words that are also a genre name (Ambient, Indie…) are suggested as soon as you start typing them, instead of only after you've typed the whole word.
 - Playlist and genre search is looser: capitals, underscores, dashes, dots and brackets don't matter and words can be in any order, so "tech house" finds "Tech_House" and "techno peak" finds "Techno (Peak Time / Driving)". "+ New playlist" / "+ New genre" only appears when nothing like it exists.
 - Duplicate box: click another copy to open it in the panel (even if it isn't in the list you're viewing); "← Back to …" at the top of the panel takes you back to the track you were on, at the same spot in the list. ▶ plays any copy so you can compare. Each copy shows title, artist, length, kbps (or format), genre and what it has; the title no longer gets squeezed out.
 
 ## 1.21.0 (Dec 14, 2026)
-- Right-click a column header to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one), Comment (contains, or empty). Click Playlists to filter too. Filters stay on in every playlist and view and are still on next time you open the app. Active filters show as chips above the list, each with ×, plus Clear all; filtered columns get a dot.
+- Right-click a column header to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one), Comment (contains, or empty). Click Playlists to filter too. Filters are still on next time you open the app. Active filters show as chips above the list, each with ×, plus Clear all; filtered columns get a dot.
 - File quality: the tag panel shows an MP3's kbps next to BPM (amber when it's under 320), or the format (WAV, FLAC, AIFF, M4A…) when it isn't an MP3. The BPM / Key filter has a File row: MP3 320, MP3 under 320, or Not MP3.
 
 ## 1.20.0 (Nov 24, 2026)

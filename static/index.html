@@ -111,7 +111,10 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop{position:fixed;z-index:40;width:280px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
-.kbps.low{color:#E0B341}.kbps.fmt{color:var(--text);border:1px solid #3A3F4A;border-radius:4px;padding:0 5px;font-size:12px;font-weight:600}
+.kbps.low{color:#E0B341}
+.hnav{display:flex;gap:2px;margin-right:-2px}.hnav button{width:26px;height:26px;border:1px solid #3A3F4A;border-radius:6px;background:none;color:var(--text);font-size:18px;line-height:1;cursor:pointer;padding:0 0 2px}.hnav button:disabled{opacity:.3;cursor:default}.hnav button:not(:disabled):hover{background:var(--field)}
+#chips.paused .chip{opacity:.45}.chip.aside{opacity:.45}.chip i{font-style:normal;color:var(--muted)}
+#fempty{padding:24px 16px}.kbps.fmt{color:var(--text);border:1px solid #3A3F4A;border-radius:4px;padding:0 5px;font-size:12px;font-weight:600}
 .row{position:absolute;left:0;right:0;height:44px;border-bottom:1px solid var(--line2);cursor:default;user-select:none}
 .row.sel{background:var(--sel)}.row.cursor{box-shadow:inset 2px 0 0 var(--text)}
 .row .bar{height:28px;border-radius:3px}
@@ -244,13 +247,13 @@ button.navh:hover{color:var(--text2)}
   <div class="body">
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
-      <div class="toolbar"><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><button class="btn" id="findmiss" hidden>Find missing files…</button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
+      <div class="toolbar"><span class="hnav"><button id="hback" aria-label="Back" title="Back (⌘[)" disabled>‹</button><button id="hfwd" aria-label="Forward" title="Forward (⌘])" disabled>›</button></span><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><button class="btn" id="findmiss" hidden>Find missing files…</button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
       <div id="chips" hidden></div>
       <div class="cols" role="row" title="Click to sort · right-click to filter">
         <span></span>
         <button data-sort="title" data-col="title">Track</button><button data-sort="genre" data-col="genre">Genre</button><button data-sort="bpm" data-col="bpm">BPM</button><button data-sort="key" data-col="key">Key</button><button data-sort="stars" data-col="stars">Stars</button><button data-sort="added" data-col="added">Added</button><button data-col="pl" class="nosort">Playlists</button><button data-sort="comment" data-col="comment">Comment</button>
       </div>
-      <div class="scroll" id="scroll" tabindex="-1"><div id="rows" style="position:relative"></div></div>
+      <div class="scroll" id="scroll" tabindex="-1"><div id="fempty" class="help" hidden></div><div id="rows" style="position:relative"></div></div>
     </main>
     <aside id="panel" aria-label="Tag track"></aside>
     <div id="cdrop" role="dialog" aria-label="Column filter" hidden></div>
@@ -524,7 +527,8 @@ let colF = COLF0(), cdropCol = null, filtersLoaded = false, saveFT;
 const KBPS = {'320':'MP3 320', 'lt320':'MP3 under 320', 'notmp3':'Not MP3'};
 const fmtOf = (t) => { const m = /\.([a-z0-9]{2,5})$/i.exec(t.path || ''); return m ? m[1].toUpperCase() : ''; };
 function colFilter(ts) {
-  const f = colF;
+  const f = Object.assign({}, colF), aside = asideHere();
+  if (aside.has('pl')) f.pl = ''; if (aside.has('added')) f.added = 0; if (aside.has('stars')) f.stars = [];
   if (f.title) { const q = f.title.toLowerCase(); ts = ts.filter((t) => (t.title + ' ' + t.artist).toLowerCase().includes(q)); }
   if (f.stars.length) ts = ts.filter((t) => f.stars.includes(t.stars));
   if (f.added) { const cut = Date.now() - f.added * 864e5; ts = ts.filter((t) => t.added && Date.parse(t.added.slice(0, 10)) >= cut); }
@@ -554,12 +558,16 @@ function activeFilters() {
 function paintChips() {
   const a = activeFilters(), el = $('#chips');
   el.hidden = !a.length;
-  el.innerHTML = a.map(([k, v], i) => `<span class="chip${k === 'File' && colF.kbps === 'lt320' ? ' warn' : ''}"><b>${esc(k)}</b> ${esc(v)}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`).join('')
+  const aside = asideHere(), AS = {Stars:'stars', Added:'added', Playlists:'pl'};
+  el.classList.toggle('paused', fPaused);
+  el.innerHTML = `<button class="stog" id="fpause" aria-pressed="${!fPaused}" title="${fPaused ? 'Turn these filters back on' : 'Turn these filters off for now (they come back with one click)'}">${fPaused ? 'Filters off' : 'Filters on'}</button>`
+    + a.map(([k, v], i) => { const off = aside.has(AS[k]); return `<span class="chip${k === 'File' && colF.kbps === 'lt320' ? ' warn' : ''}${off ? ' aside' : ''}"${off ? ' title="Not used in this view. It comes back when you leave."' : ''}><b>${esc(k)}</b> ${esc(v)}${off ? ' <i>· not used here</i>' : ''}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`; }).join('')
     + (a.length > 1 ? '<button class="golink" id="chipsclear">Clear all</button>' : '');
-  const on = {title:!!colF.title, genre:genreF.size > 0, bpm:!!(bpmF.min || bpmF.max), key:keyF.size > 0, stars:colF.stars.length > 0, added:!!colF.added, pl:!!colF.pl, comment:!!(colF.comment || colF.cmtEmpty)};
+  const on = fPaused ? {} : {title:!!colF.title, genre:genreF.size > 0, bpm:!!(bpmF.min || bpmF.max), key:keyF.size > 0, stars:colF.stars.length > 0, added:!!colF.added, pl:!!colF.pl, comment:!!(colF.comment || colF.cmtEmpty)};
   document.querySelectorAll('.cols [data-col]').forEach((b) => b.classList.toggle('filt', !!on[b.dataset.col]));
 }
 $('#chips').addEventListener('click', (e) => {
+  if (e.target.closest('#fpause')) { fPaused = !fPaused; applyFilters(); return; }
   const b = e.target.closest('[data-chip]'), all = e.target.closest('#chipsclear');
   if (!b && !all) return;
   const a = activeFilters();
@@ -567,20 +575,33 @@ $('#chips').addEventListener('click', (e) => {
   if (!$('#cdrop').hidden) drawColDrop();
   applyFilters();
 });
+// Each view (Collection, Untagged, a playlist…) keeps its own filters, so opening a playlist shows everything in it.
+let FV = {}, fPaused = false;
+const vkey = (f) => (f || filter).kind + ':' + ((f || filter).value ?? '');
+const snapF = () => JSON.parse(JSON.stringify({col:colF, genre:[...genreF], bpm:bpmF, key:[...keyF], paused:fPaused}));
+const emptyF = (v) => !v || (!v.paused && !v.genre.length && !v.key.length && !v.bpm.min && !v.bpm.max && JSON.stringify(Object.assign(COLF0(), v.col)) === JSON.stringify(COLF0()));
+function loadF(v) {
+  v = v || {};
+  colF = Object.assign(COLF0(), v.col || {});
+  genreF.clear(); (v.genre || []).forEach((g) => genreF.add(g));
+  bpmF = Object.assign({min:null, max:null}, v.bpm || {}); keyF = new Set(v.key || []); fPaused = !!v.paused;
+  fillGenres(); paintFilterBtn(); paintChips(); if (!$('#fdrop').hidden) drawFilters(); closeColDrop();
+}
 function saveFilters() {
   paintChips();
   if (!filtersLoaded) return;
+  const v = snapF(); if (emptyF(v)) delete FV[vkey()]; else FV[vkey()] = v;
   clearTimeout(saveFT);
-  saveFT = setTimeout(() => saveSettings({filters:{col:colF, genre:[...genreF], bpm:bpmF, key:[...keyF]}}).catch(() => {}), 400);
+  saveFT = setTimeout(() => saveSettings({filters:{byView:FV}}).catch(() => {}), 400);
 }
 function restoreFilters() {   // once, when the app opens
   if (filtersLoaded) return; filtersLoaded = true;
   const f = (L.settings || {}).filters; if (!f) return;
-  colF = Object.assign(COLF0(), f.col || {});
-  genreF.clear(); (f.genre || []).forEach((g) => genreF.add(g));
-  bpmF = Object.assign({min:null, max:null}, f.bpm || {}); keyF = new Set(f.key || []);
-  fillGenres(); paintFilterBtn();
+  FV = f.byView || (f.col ? {'all:':{col:f.col, genre:f.genre || [], bpm:f.bpm || {}, key:f.key || []}} : {});
+  loadF(FV[vkey()]);
 }
+// filters that can't apply in this view are set aside (shown greyed) and come back when you leave it
+const asideHere = () => new Set(filter.kind === 'pl' ? ['pl'] : filter.kind === 'added' ? ['added'] : filter.kind === 'stars' ? ['stars'] : []);
 function drawColDrop() {
   const c = cdropCol, f = colF; let h = '';
   const tog = (attr, v, on, label) => `<button class="stog" ${attr}="${v}" aria-pressed="${on}">${label}</button>`;
@@ -789,10 +810,14 @@ function refilter() {
   else if (filter.kind === 'added') { const cut = Date.now() - (L.settings.recentDays || 30) * 864e5; ts = ts.filter((t) => t.added && Date.parse(t.added.slice(0, 10)) >= cut); if (!sortBy.key) ts = [...ts].sort((a, b) => (b.added > a.added ? 1 : -1)); }
   else if (filter.kind === 'missing') ts = ts.filter((t) => MISSING.has(t.id));
   else if (filter.kind === 'dupes') { const d = DUP(); ts = ts.filter((t) => d.key.has(t.id)); if (!sortBy.key) ts = [...ts].sort((a, b) => (d.key.get(a.id) > d.key.get(b.id) ? 1 : d.key.get(a.id) < d.key.get(b.id) ? -1 : 0)); }
+  const beforeF = ts.length;
+  if (!fPaused) {
   if (bpmF.min || bpmF.max) ts = ts.filter((t) => t.bpm && (!bpmF.min || t.bpm >= bpmF.min) && (!bpmF.max || t.bpm <= bpmF.max));
   if (keyF.size) ts = ts.filter((t) => keyF.has(camelot(t.key)));
   if (genreF.size) ts = ts.filter((t) => genreF.has(t.genre || ''));
   ts = colFilter(ts);
+  }
+  const hiddenByF = beforeF - ts.length;
   if (q) ts = ts.filter((t) => (t.title + ' ' + t.artist + ' ' + t.label + ' ' + t.comment + ' ' + t.genre).toLowerCase().includes(q));
   $('#findmiss').hidden = filter.kind !== 'missing' || !MISSING.size;
   $('#dupall').hidden = filter.kind !== 'dupes' || !DUP().removable; $('#dupall').textContent = 'Clean up ' + DUP().removable + ' duplicate group' + (DUP().removable === 1 ? '' : 's') + '…';
@@ -803,6 +828,8 @@ function refilter() {
   }
   view = ts.map((t) => t.id);
   $('#rows').style.height = view.length * ROW_H + 'px';
+  $('#fempty').hidden = view.length > 0 || !hiddenByF;
+  $('#fempty').innerHTML = `No tracks to show · ${hiddenByF.toLocaleString()} hidden by this view's filters · <button class="golink" id="fshow">Show them</button>`;
   $('#count').textContent = view.length.toLocaleString() + ' tracks' + (selected.size > 1 ? ' · ' + selected.size + ' selected' : '');
   renderRows();
 }
@@ -841,7 +868,7 @@ $('#rows').addEventListener('mousedown', (e) => {
   } else if (e.metaKey || e.ctrlKey) {
     selected.has(id) ? selected.delete(id) : selected.add(id); anchor = id;
   } else { selected = new Set([id]); anchor = id; }
-  cursor = id; backTo = null; paintSel(); renderPanel();
+  cursor = id; paintSel(); renderPanel();
 });
 // update highlight in place (re-drawing the rows here would swallow the double-click)
 function paintSel() {
@@ -873,7 +900,7 @@ function moveCursor(d) {
   if (!view.length) return;
   let i = cursor ? view.indexOf(cursor) : -1;
   i = Math.max(0, Math.min(view.length - 1, i + d));
-  cursor = view[i]; selected = new Set([cursor]); anchor = cursor; backTo = null;
+  cursor = view[i]; selected = new Set([cursor]); anchor = cursor;
   const sc = $('#scroll'), y = i * ROW_H;
   if (y < sc.scrollTop) sc.scrollTop = y; else if (y + ROW_H > sc.scrollTop + sc.clientHeight) sc.scrollTop = y + ROW_H - sc.clientHeight;
   renderRows(); renderPanel();
@@ -937,8 +964,8 @@ $('#nav').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-kind]'); if (!b) return;
   const kind = b.dataset.kind; let value = b.dataset.value || null;
   if (kind === 'mood' || kind === 'stars') value = +value;
-  filter = {kind, value}; const nm = b.cloneNode(true); nm.querySelectorAll('.kbd,.n,.pin').forEach((x) => x.remove()); $('#viewname').textContent = nm.textContent.replace(/📌/g, '').trim() || 'Collection';
-  renderNav(); refilter(); closeNav();
+  const nm = b.cloneNode(true); nm.querySelectorAll('.kbd,.n,.pin').forEach((x) => x.remove());
+  setView(kind, value, nm.textContent.replace(/📌/g, '').trim() || 'Collection'); closeNav();
 });
 const closeNav = () => document.body.classList.remove('navopen');
 $('#navbtn').onclick = () => document.body.classList.toggle('navopen');
@@ -1015,7 +1042,8 @@ function renderPanel() {
   const one = ts.length === 1 ? ts[0] : null;
   const cm = one ? moodOf(one.color) : null;
   let h = '';
-  if (backTo && byId.has(backTo.id) && !(one && one.id === backTo.id)) h += `<div class="backbar"><button id="dupback">← Back to <b>${esc(byId.get(backTo.id).title)}</b></button>${one && !view.includes(one.id) ? '<span class="help">This copy isn\'t in the list you\'re viewing</span>' : ''}</div>`;
+  const hb = HIST[HIST.length - 1];
+  if (one && hb && hb.to === one.id && hb.cursor && byId.has(hb.cursor)) h += `<div class="backbar"><button id="dupback">← Back to <b>${esc(byId.get(hb.cursor).title)}</b></button>${one && !view.includes(one.id) ? '<span class="help">This copy isn\'t in the list you\'re viewing</span>' : ''}</div>`;
   if (one && one.remove) h += `<div class="delbar">Deleting on Sync: removed from rekordbox, file to the Trash. <button class="golink" id="undel">Keep it</button></div>`;
   const dk = one && DUP().key.get(one.id);
   if (dk) {
@@ -1205,19 +1233,46 @@ document.addEventListener('mousedown', (e) => { if (!e.target.closest('#trackmen
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#trackmenu')) { e.stopPropagation(); closeTrackMenu(); } }, true);
 $('#scroll').addEventListener('scroll', closeTrackMenu);
 function goPlaylist(id) {
-  filter = {kind:'pl', value:id}; $('#viewname').textContent = plName(id); renderNav(); refilter();
+  setView('pl', id, plName(id));
   const i = view.indexOf(cursor); if (i >= 0) $('#scroll').scrollTop = Math.max(0, i * ROW_H - $('#scroll').clientHeight / 3);
 }
-// duplicate box: open another copy, then come back to where you were
-let backTo = null;
+// ---------------------------------------------------------------- back / forward (⌘[ ⌘], ‹ › by the title, mouse back/forward)
+// A step remembers the view, its filters (exactly as they were), search, sort, the track you were on and the scroll.
+const HIST = [], FWD = [];
+const snapView = (extra) => Object.assign({filter:{...filter}, name:$('#viewname').textContent, q:$('#q').value, sort:{...sortBy}, cursor, sel:[...selected], top:$('#scroll').scrollTop, f:snapF()}, extra || {});
+function paintHist() { $('#hback').disabled = !HIST.length; $('#hfwd').disabled = !FWD.length; }
+function pushHist(extra) { HIST.push(snapView(extra)); if (HIST.length > 60) HIST.shift(); FWD.length = 0; paintHist(); }
+function applyView(s) {
+  filter = {...s.filter}; $('#viewname').textContent = s.name; $('#q').value = s.q; sortBy = {...s.sort};
+  loadF(s.f); saveFilters();
+  selected = new Set(s.sel.filter((id) => byId.has(id))); cursor = s.cursor && byId.has(s.cursor) ? s.cursor : null; anchor = cursor;
+  renderNav(); refilter(); $('#scroll').scrollTop = s.top; renderRows(); renderPanel(); paintHist();
+}
+function histBack() { if (!HIST.length) return; FWD.push(snapView()); applyView(HIST.pop()); }
+function histFwd() { if (!FWD.length) return; HIST.push(snapView()); applyView(FWD.pop()); }
+function setView(kind, value, name) {
+  if (filter.kind === kind && String(filter.value) === String(value)) { renderNav(); return; }
+  pushHist(); saveFilters();
+  filter = {kind, value}; $('#viewname').textContent = name;
+  loadF(FV[vkey()]); renderNav(); refilter(); paintHist();
+}
+$('#hback').addEventListener('click', histBack); $('#hfwd').addEventListener('click', histFwd);
+document.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+  if (e.code === 'BracketLeft') { e.preventDefault(); e.stopPropagation(); histBack(); }
+  else if (e.code === 'BracketRight') { e.preventDefault(); e.stopPropagation(); histFwd(); }
+}, true);
+document.addEventListener('mouseup', (e) => { if (e.button === 3) { e.preventDefault(); histBack(); } else if (e.button === 4) { e.preventDefault(); histFwd(); } });
+$('#scroll').addEventListener('click', (e) => { if (e.target.id === 'fshow') { fPaused = true; applyFilters(); } });
+// duplicate box: open another copy, then come back to where you were (a Back step)
 function goTrack(id) {
   cursor = id; selected = new Set([id]); anchor = id;
   const i = view.indexOf(id), sc = $('#scroll');
   if (i >= 0 && (i * ROW_H < sc.scrollTop || (i + 1) * ROW_H > sc.scrollTop + sc.clientHeight)) sc.scrollTop = Math.max(0, i * ROW_H - sc.clientHeight / 2);
   renderRows(); renderPanel();
 }
-function dupGo(id) { if (!backTo) backTo = {id:cursor, top:$('#scroll').scrollTop}; goTrack(id); }
-function dupBack() { const b = backTo; backTo = null; if (!b || !byId.has(b.id)) return renderPanel(); goTrack(b.id); $('#scroll').scrollTop = b.top; renderRows(); }
+function dupGo(id) { pushHist({to:id}); goTrack(id); }
+function dupBack() { histBack(); }
 $('#panel').addEventListener('click', (e) => {
   const pl = e.target.closest('[data-dupplay]'); if (pl) { e.stopPropagation(); playTrack(pl.dataset.dupplay); return; }
   const g = e.target.closest('[data-dupgo]'); if (g) { e.stopPropagation(); dupGo(g.dataset.dupgo); return; }
