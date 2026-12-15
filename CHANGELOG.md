@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- Duplicate box: **Compare details** shows every copy side by side (title, artist, length, BPM, key, kbps or format, size, added, genre, mood, stars, cues, playlists, comment, folder, file name), with the differences in white. It also says why copies were called different versions ("lengths differ by 18 s"), and you can overrule it: **They're the same song** makes Merge & remove available, **They're different versions** does the opposite, **Undo my call** goes back to the automatic call. Your calls are saved.
+
 ## 1.22.0 (Dec 14, 2026)
 - Back and forward: ‹ › next to the list title, ⌘[ / ⌘], or your mouse's back/forward buttons. Back takes you to the view you were in with its filters exactly as they were, the same search and sort, the same track, and the same scroll position.
 - Each view keeps its own filters: Collection, Untagged, every playlist and so on. Opening a playlist shows everything in it; set filters there and they're kept for that playlist. Still saved between sessions.

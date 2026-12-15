@@ -112,6 +112,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
 .kbps.low{color:#E0B341}
+.dpwhy{font-size:12px;color:var(--muted);margin:6px 0 4px}
+.dpcmp{display:grid;grid-template-columns:62px repeat(var(--n),minmax(0,1fr));gap:3px 8px;margin-top:8px;font-size:12px;border-top:1px solid #3A3F4A;padding-top:8px}
+.dpcmp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpcmp .dph{font-weight:600;color:var(--text)}.dpcmp .dpl{color:var(--faint)}.dpcmp .same{color:var(--faint)}.dpcmp .diff{color:var(--text)}
 .hnav{display:flex;gap:2px;margin-right:-2px}.hnav button{width:26px;height:26px;border:1px solid #3A3F4A;border-radius:6px;background:none;color:var(--text);font-size:18px;line-height:1;cursor:pointer;padding:0 0 2px}.hnav button:disabled{opacity:.3;cursor:default}.hnav button:not(:disabled):hover{background:var(--field)}
 #chips.paused .chip{opacity:.45}.chip.aside{opacity:.45}.chip i{font-style:normal;color:var(--muted)}
 #fempty{padding:24px 16px}.kbps.fmt{color:var(--text);border:1px solid #3A3F4A;border-radius:4px;padding:0 5px;font-size:12px;font-weight:600}
@@ -300,7 +303,8 @@ function DUP() {   // same artist + title, ignoring capitals, feat., "(Original 
       // same file: same size and length · same track: length within 2 s (other bitrate / format) · otherwise a different version
       const sameFile = ts.some((o) => o !== t && o.size && o.size === t.size && Math.abs((o.length || 0) - (t.length || 0)) <= 1);
       const sameTrack = ts.some((o) => o !== t && Math.abs((o.length || 0) - (t.length || 0)) <= 2);
-      byId.set(t.id, sameFile ? 'same file' : sameTrack ? 'same track' : 'other version');
+      const call = (L.settings.dupeCall || {})[k];   // your own call overrides the length rule
+      byId.set(t.id, call === 'different' ? 'other version' : sameFile ? 'same file' : sameTrack || call === 'same' ? 'same track' : 'other version');
     }
   }
   DUPS = {key, byId, groups, groupsN:n, removable:0};
@@ -324,7 +328,8 @@ function dupePlan(ids) {   // {keep, drop:[...]} for the copies that are really 
   if (same.length < 2) return null;
   const k = DUPS && DUPS.key.get(same[0].id), pick = k && DUPKEEP.get(k);
   const keep = same.find((t) => t.id === pick) || [...same].sort((a, b) => keepScore(b).score - keepScore(a).score)[0];
-  const drop = same.filter((t) => t !== keep && Math.abs((t.length || 0) - (keep.length || 0)) <= 2);
+  const forced = k && (L.settings.dupeCall || {})[k] === 'same';
+  const drop = same.filter((t) => t !== keep && (forced || Math.abs((t.length || 0) - (keep.length || 0)) <= 2));
   return drop.length ? {keep, drop} : null;
 }
 function mergeEdits(keep, drop) {   // the keeper takes what only the removed copies had, then they go
@@ -1053,6 +1058,23 @@ function renderPanel() {
       h += `<div class="dprow${plan && plan.keep.id === o.id ? ' keep' : ''}${me ? ' me' : ''}"${me ? '' : ` data-dupgo="${esc(o.id)}" role="button" tabindex="0" title="Open this copy (← Back brings you here again)"`}><span>${plan && plan.keep.id === o.id ? '⭐' : DUP().byId.get(o.id) === 'other version' ? '≈' : '·'}</span>`
         + `<span class="dpt"><span class="dpn">${me ? '<b>This one</b>' : esc(o.title) + ' <span style="color:var(--muted)">— ' + esc(o.artist) + '</span>'}</span><span class="help">${[fmtTime(o.length), q, me ? '' : o.genre, ks.why + (ks.missing ? ' · file missing' : '')].filter(Boolean).map(esc).join(' · ')}</span></span>`
         + `<button class="dpplay" data-dupplay="${esc(o.id)}" aria-label="Play ${me ? 'this one' : esc(o.title)}" title="Play">▶</button></div>`; }
+    const call = (L.settings.dupeCall || {})[dk], diffV = DUP().byId.get(one.id) === 'other version';
+    const lens = [one, ...others].map((x) => x.length || 0), spread = Math.max(...lens) - Math.min(...lens);
+    h += `<div class="dpwhy">${diffV ? (call === 'different' ? 'You marked these as different versions.' : `Called different versions because the lengths differ by ${spread} s.`) : call === 'same' ? 'You marked these as the same song.' : 'Same song (lengths within 2 s).'}`
+      + ` <button class="golink" id="dupcall" data-call="${diffV ? 'same' : 'different'}">${diffV ? 'They\'re the same song' : 'They\'re different versions'}</button>${call ? ' · <button class="golink" id="dupcall0">Undo my call</button>' : ''}</div>`;
+    h += `<button class="golink" id="dupcmp" aria-expanded="${dupCmp}">${dupCmp ? 'Hide details' : 'Compare details'}</button>`;
+    if (dupCmp) {
+      const cs = [one, ...others], fq = (x) => { const f = fmtOf(x); return f && f !== 'MP3' ? f : x.bitrate ? x.bitrate + ' kbps' : ''; };
+      const fold = (x) => { const m = /([^/]+)\/[^/]+$/.exec(x.path || ''); return m ? m[1] : ''; };
+      const rowsC = [['Title', (x) => x.title], ['Artist', (x) => x.artist], ['Length', (x) => fmtTime(x.length)], ['BPM', (x) => x.bpm || ''], ['Key', (x) => camelot(x.key)],
+        ['File', fq], ['Size', (x) => x.size ? (x.size / 1048576).toFixed(1) + ' MB' : ''], ['Added', (x) => (x.added || '').slice(0, 10)], ['Genre', (x) => x.genre],
+        ['Mood', (x) => x.label || ''], ['Stars', (x) => x.stars ? '★'.repeat(x.stars) : ''], ['Cues', (x) => { const n = Object.values(x.hot || {}).filter((v) => v != null).length; return n ? n + ' hot' : ''; }],
+        ['Playlists', (x) => x.pl.map(plName).join(', ')], ['Comment', (x) => x.comment], ['Folder', fold], ['File name', (x) => (x.path || '').split('/').pop()]];
+      h += `<div class="dpcmp" style="--n:${cs.length}"><span></span>${cs.map((x, i) => `<span class="dph">${i ? 'Copy ' + (i + 1) : 'This one'}</span>`).join('')}`;
+      for (const [lab, fn] of rowsC) { const vs = cs.map((x) => String(fn(x) ?? '')); const same = vs.every((v) => v === vs[0]);
+        h += `<span class="dpl">${lab}</span>${vs.map((v) => `<span class="${same ? 'same' : 'diff'}" title="${esc(v)}">${esc(v) || '—'}</span>`).join('')}`; }
+      h += `</div><div class="help" style="margin-top:4px">Differences in white.</div>`;
+    }
     h += `<div class="frow" style="margin-top:6px">${plan && plan.keep.id !== one.id && DUP().byId.get(one.id) !== 'other version' ? '<button class="stog" id="dupkeep">Keep this one</button>' : ''}${plan ? `<button class="stog" id="dupclean">Merge &amp; remove ${plan.drop.length} cop${plan.drop.length === 1 ? 'y' : 'ies'}</button>` : '<span class="help">Different versions: nothing to remove.</span>'}</div></div>`;
   }
   h += `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
@@ -1236,6 +1258,12 @@ function goPlaylist(id) {
   setView('pl', id, plName(id));
   const i = view.indexOf(cursor); if (i >= 0) $('#scroll').scrollTop = Math.max(0, i * ROW_H - $('#scroll').clientHeight / 3);
 }
+let dupCmp = false;
+function setDupeCall(v) {
+  const k = DUP().key.get(cursor); if (!k) return;
+  const m = Object.assign({}, L.settings.dupeCall || {}); if (v) m[k] = v; else delete m[k];
+  L.settings.dupeCall = m; DUPS = null; saveSettings({dupeCall:m}).catch(() => {}); renderNav(); if (filter.kind === 'dupes') refilter(); else renderRows(); renderPanel();
+}
 // ---------------------------------------------------------------- back / forward (⌘[ ⌘], ‹ › by the title, mouse back/forward)
 // A step remembers the view, its filters (exactly as they were), search, sort, the track you were on and the scroll.
 const HIST = [], FWD = [];
@@ -1277,6 +1305,9 @@ $('#panel').addEventListener('click', (e) => {
   const pl = e.target.closest('[data-dupplay]'); if (pl) { e.stopPropagation(); playTrack(pl.dataset.dupplay); return; }
   const g = e.target.closest('[data-dupgo]'); if (g) { e.stopPropagation(); dupGo(g.dataset.dupgo); return; }
   if (e.target.closest('#dupback')) { e.stopPropagation(); dupBack(); }
+  if (e.target.id === 'dupcmp') { e.stopPropagation(); dupCmp = !dupCmp; renderPanel(); }
+  if (e.target.id === 'dupcall') { e.stopPropagation(); setDupeCall(e.target.dataset.call); }
+  if (e.target.id === 'dupcall0') { e.stopPropagation(); setDupeCall(null); }
 }, true);
 $('#panel').addEventListener('keydown', (e) => { const g = e.target.closest('[data-dupgo]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); dupGo(g.dataset.dupgo); } });
 $('#panel').addEventListener('click', (e) => {
