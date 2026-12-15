@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- Clean up words → All words: tick words to merge them into one. A bar shows the ticked words; pick the one to keep (it starts on the most-used) and **Merge into “Dub”**. Ticks stay while you change the filter, so you can gather words from several searches. Tracks that already had the kept word don't get it twice.
+- Clean up words keeps your place in the list after a merge, rename, remove or tick instead of jumping back to the top. ⌘Z now also works while the window is open.
+
 ## 1.24.0 (Dec 14, 2026)
 - Multi-select: a checkbox on every row (shows on hover, or always once more than one track is selected). Click it to tick or untick without losing the rest; shift-click a checkbox to tick everything between. The header checkbox and **⌘A** select every track in the list (⌘A in a text box still selects the text). Shift-click and ⌘-click on rows work as before.
 - Bulk bar: with more than one track selected, a bar above the list shows how many and gives **Add to playlist…**, **Remove from “this playlist”**, **Set genre…**, **Delete…**, **Revert changes** and **Clear selection**. Mood, energy, stars and words in the panel already apply to every selected track. ⌘Z undoes a bulk change in one step.
