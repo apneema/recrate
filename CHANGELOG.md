@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- Playlist picker shows each playlist's folder in grey before its name ("Gigs › 2025 › sunrise"), so same-named playlists are easy to tell apart. You can also search by folder: "gigs sun" finds sunrise inside Gigs.
 - Clean up words → All words: tick words to merge them into one. A bar shows the ticked words; pick the one to keep (it starts on the most-used) and **Merge into “Dub”**. Ticks stay while you change the filter, so you can gather words from several searches. Tracks that already had the kept word don't get it twice.
 - Clean up words keeps your place in the list after a merge, rename, remove or tick instead of jumping back to the top. ⌘Z now also works while the window is open.
 
