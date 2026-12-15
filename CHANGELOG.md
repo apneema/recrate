@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.23.0 (Dec 14, 2026)
 - Duplicate box: **Compare details** shows every copy side by side (title, artist, length, BPM, key, kbps or format, size, added, genre, mood, stars, cues, playlists, comment, folder, file name), with the differences in white. It also says why copies were called different versions ("lengths differ by 18 s"), and you can overrule it: **They're the same song** makes Merge & remove available, **They're different versions** does the opposite, **Undo my call** goes back to the automatic call. Your calls are saved.
 
 ## 1.22.0 (Dec 14, 2026)
