@@ -99,7 +99,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .meta{cursor:text;border-radius:4px;margin-left:-4px;padding:0 4px}.meta:hover{background:var(--field)}
 .meta.none{color:var(--faint);font-style:italic}
 .metain{width:100%;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--text);border-radius:4px;padding:0 4px;margin-left:-5px}
-.cols,.row{display:grid;grid-template-columns:6px minmax(200px,2.2fr) minmax(130px,1.3fr) 56px 46px 74px 84px minmax(110px,1fr) minmax(150px,1.5fr);gap:0 12px;align-items:center;padding:0 16px}
+.cols,.row{display:grid;grid-template-columns:16px 6px minmax(200px,2.2fr) minmax(130px,1.3fr) 56px 46px 74px 84px minmax(110px,1fr) minmax(150px,1.5fr);gap:0 12px;align-items:center;padding:0 16px}
 .cols{height:32px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--line)}
 .cols button{border:0;background:transparent;padding:0;text-align:left;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
 .scroll{flex:1;overflow:auto;position:relative;min-height:0}
@@ -112,6 +112,11 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
 .kbps.low{color:#E0B341}
+.ck{width:14px;height:14px;border:1.5px solid #4A505C;border-radius:4px;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#0E1014;font-size:10px;font-weight:800;line-height:1}
+.ck:hover{border-color:var(--text)}.row.sel .ck,.ck.on{background:var(--text);border-color:var(--text)}.row.sel .ck::after,.ck.on::after{content:"✓"}.ck.part{background:var(--text);border-color:var(--text)}.ck.part::after{content:"–"}
+.row:not(.sel) .ck{opacity:0}.row:hover .ck,#rows.multi .row .ck{opacity:1}
+#bulk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:var(--panel2)}#bulk[hidden]{display:none}
+#bulk b{font-weight:600;margin-right:6px}#bulk .danger{color:#FF8A80}
 .dpwhy{font-size:12px;color:var(--muted);margin:6px 0 4px}
 .dpcmp{display:grid;grid-template-columns:62px repeat(var(--n),minmax(0,1fr));gap:3px 8px;margin-top:8px;font-size:12px;border-top:1px solid #3A3F4A;padding-top:8px}
 .dpcmp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpcmp .dph{font-weight:600;color:var(--text)}.dpcmp .dpl{color:var(--faint)}.dpcmp .same{color:var(--faint)}.dpcmp .diff{color:var(--text)}
@@ -212,9 +217,9 @@ button.navh:hover{color:var(--text2)}
   nav{display:none}
   main{height:calc(32px + 3 * 44px + 41px);border-bottom:1px solid var(--line)}
   .toolbar{padding:0 12px;height:41px;box-sizing:border-box}.toolbar h1{font-size:15px;white-space:nowrap}#gsearch{width:150px}
-  .cols,.row{grid-template-columns:6px minmax(0,1fr) 40px 32px 76px;gap:0 10px;padding:0 12px}
+  .cols,.row{grid-template-columns:16px 6px minmax(0,1fr) 40px 32px 76px;gap:0 10px;padding:0 12px}
   .btn{white-space:nowrap}
-  .cols>:nth-child(3),.row>:nth-child(3),.cols>:nth-child(n+7),.row>:nth-child(n+7){display:none}
+  .cols>:nth-child(4),.row>:nth-child(4),.cols>:nth-child(n+8),.row>:nth-child(n+8){display:none}
   aside{border-left:0;padding:14px 12px;gap:16px}
   .mood{height:44px}.choice{height:32px}.moodtxt{min-height:0}
   header{gap:10px;padding:8px 12px}.brand span,.brand{font-size:0}.brand svg{width:18px;height:18px}
@@ -251,9 +256,9 @@ button.navh:hover{color:var(--text2)}
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
       <div class="toolbar"><span class="hnav"><button id="hback" aria-label="Back" title="Back (⌘[)" disabled>‹</button><button id="hfwd" aria-label="Forward" title="Forward (⌘])" disabled>›</button></span><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><button class="btn" id="findmiss" hidden>Find missing files…</button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
-      <div id="chips" hidden></div>
+      <div id="bulk" hidden></div><div id="chips" hidden></div>
       <div class="cols" role="row" title="Click to sort · right-click to filter">
-        <span></span>
+        <span class="ck" id="ckall" role="checkbox" aria-checked="false" aria-label="Select all" title="Select all (⌘A)"></span><span></span>
         <button data-sort="title" data-col="title">Track</button><button data-sort="genre" data-col="genre">Genre</button><button data-sort="bpm" data-col="bpm">BPM</button><button data-sort="key" data-col="key">Key</button><button data-sort="stars" data-col="stars">Stars</button><button data-sort="added" data-col="added">Added</button><button data-col="pl" class="nosort">Playlists</button><button data-sort="comment" data-col="comment">Comment</button>
       </div>
       <div class="scroll" id="scroll" tabindex="-1"><div id="fempty" class="help" hidden></div><div id="rows" style="position:relative"></div></div>
@@ -835,7 +840,7 @@ function refilter() {
   $('#rows').style.height = view.length * ROW_H + 'px';
   $('#fempty').hidden = view.length > 0 || !hiddenByF;
   $('#fempty').innerHTML = `No tracks to show · ${hiddenByF.toLocaleString()} hidden by this view's filters · <button class="golink" id="fshow">Show them</button>`;
-  $('#count').textContent = view.length.toLocaleString() + ' tracks' + (selected.size > 1 ? ' · ' + selected.size + ' selected' : '');
+  paintCount();
   renderRows();
 }
 function renderRows() {
@@ -847,7 +852,7 @@ function renderRows() {
     const m = moodOf(t.color);
     const pls = t.pl.map(plName).join(', ');
     html += `<div class="row${filter.kind === 'pl' && !t.pl.includes(filter.value) ? ' outpl' : ''}${t.remove ? ' gone' : ''}${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
-      <span class="bar" style="background:${m ? m.hex : '#2A2E37'}" title="${m ? esc(m.mood) : 'No mood'}"></span>
+      <span class="ck" aria-hidden="true"></span><span class="bar" style="background:${m ? m.hex : '#2A2E37'}" title="${m ? esc(m.mood) : 'No mood'}"></span>
       <span class="cell"><span class="t1">${esc(t.title)}</span>${t.remove ? '<span class="dupb miss">deleting on sync</span>' : filter.kind === 'dupes' && DUP().byId.get(t.id) ? (() => { const pl = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); return pl && pl.keep.id === t.id ? '<span class="dupb keep">⭐ keep</span>' : pl && pl.drop.includes(t) ? '<span class="dupb">duplicate</span>' : `<span class="dupb">${DUP().byId.get(t.id)}</span>`; })() : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${filter.kind === 'pl' && !t.pl.includes(filter.value) ? '<span class="dupb">removed from this playlist</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
       <span class="cell">${esc(t.genre)}</span>
       <span class="cell mono">${t.bpm ? esc(t.bpm) : '—'}</span>
@@ -858,7 +863,7 @@ function renderRows() {
       <span class="cell" title="${esc(t.comment)}" style="color:var(--muted)">${esc(t.comment)}</span></div>`;
   }
   $('#rows').innerHTML = html;
-  $('#count').textContent = view.length.toLocaleString() + ' tracks' + (selected.size > 1 ? ' · ' + selected.size + ' selected' : '');
+  paintCount();
 }
 $('#scroll').addEventListener('scroll', renderRows);
 window.addEventListener('resize', renderRows);
@@ -866,6 +871,12 @@ $('#rows').addEventListener('mousedown', (e) => {
   const r = e.target.closest('.row'); if (!r) return;
   const id = r.dataset.id, i = +r.dataset.i;
   if (e.button === 2 && selected.has(id)) return;   // right-click on the selection keeps it
+  if (e.target.closest('.ck') && e.button === 0) {   // checkbox: tick / untick without losing the rest
+    if (e.shiftKey && anchor !== null) { const ai = view.indexOf(anchor); const [x, y] = ai < i ? [ai, i] : [i, ai]; for (let k = x; k <= y; k++) selected.add(view[k]); }
+    else { if (selected.size === 1 && selected.has(id)) return; selected.has(id) ? selected.delete(id) : selected.add(id); anchor = id; }
+    cursor = selected.has(id) ? id : (selected.has(cursor) ? cursor : [...selected][0] || null);
+    paintSel(); renderPanel(); return;
+  }
   if (e.shiftKey && anchor !== null) {
     const ai = view.indexOf(anchor); const [x, y] = ai < i ? [ai, i] : [i, ai];
     if (!(e.metaKey || e.ctrlKey)) selected.clear();
@@ -875,13 +886,43 @@ $('#rows').addEventListener('mousedown', (e) => {
   } else { selected = new Set([id]); anchor = id; }
   cursor = id; paintSel(); renderPanel();
 });
+// ---------------------------------------------------------------- multi-select: checkboxes, ⌘A, bulk bar
+function paintCount() {
+  $('#count').textContent = view.length.toLocaleString() + ' tracks' + (selected.size > 1 ? ' · ' + selected.size + ' selected' : '');
+  const inView = view.filter((id) => selected.has(id)).length, ca = $('#ckall');
+  ca.classList.toggle('on', inView > 1 && inView === view.length); ca.classList.toggle('part', inView > 1 && inView < view.length);
+  ca.setAttribute('aria-checked', inView > 1 && inView === view.length ? 'true' : inView > 1 ? 'mixed' : 'false');
+  $('#rows').classList.toggle('multi', selected.size > 1);
+  const b = $('#bulk'), n = selected.size; b.hidden = n < 2; if (n < 2) return;
+  const ts = sel(), inPl = filter.kind === 'pl' && ts.some((t) => t.pl.includes(filter.value));
+  b.innerHTML = `<b>${n.toLocaleString()} selected</b>`
+    + `<button class="stog" data-bulk="addpl">Add to playlist…</button>`
+    + (inPl ? `<button class="stog" data-bulk="rmview">Remove from “${esc(plName(filter.value))}”</button>` : '')
+    + `<button class="stog" data-bulk="genre">Set genre…</button>`
+    + `<button class="stog danger" data-bulk="delete">Delete…</button>`
+    + (ts.some((t) => t.pending.length) ? `<button class="stog" data-bulk="revert">Revert changes</button>` : '')
+    + `<span style="flex:1"></span><span class="help">Mood, energy, stars and words in the panel apply to all of them</span><button class="golink" data-bulk="clear">Clear selection</button>`;
+}
+function selectAll() { if (!view.length) return; selected = new Set(view); if (!cursor || !selected.has(cursor)) cursor = view[0]; anchor = cursor; paintSel(); renderPanel(); }
+function clearSel() { selected = new Set(cursor ? [cursor] : []); anchor = cursor; paintSel(); renderPanel(); }
+$('#bulk').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-bulk]'); if (!b) return; const a = b.dataset.bulk, ts = sel();
+  if (a === 'addpl') openPicker(); else if (a === 'rmview') removeFromView(); else if (a === 'genre') openGenrePicker(ts);
+  else if (a === 'delete') deleteSongs(ts); else if (a === 'revert') revertTracks(ts); else if (a === 'clear') clearSel();
+});
+$('#ckall').addEventListener('click', (e) => { e.stopPropagation(); const inView = view.filter((id) => selected.has(id)).length; inView > 1 && inView === view.length ? clearSel() : selectAll(); });
+document.addEventListener('keydown', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.code !== 'KeyA') return;
+  const t = e.target; if (t.closest && (t.closest('input,textarea,select,[contenteditable="true"]') || t.closest('.modal,[role="dialog"]:not([hidden])'))) return;
+  e.preventDefault(); e.stopPropagation(); selectAll();
+}, true);
 // update highlight in place (re-drawing the rows here would swallow the double-click)
 function paintSel() {
   for (const r of document.querySelectorAll('#rows .row')) {
     const on = selected.has(r.dataset.id);
     r.classList.toggle('sel', on); r.classList.toggle('cursor', r.dataset.id === cursor); r.setAttribute('aria-selected', on);
   }
-  $('#count').textContent = view.length.toLocaleString() + ' tracks' + (selected.size > 1 ? ' · ' + selected.size + ' selected' : '');
+  paintCount();
 }
 // playlists column: hover shows every playlist the track is in
 const pop = document.createElement('div'); pop.className = 'pop'; pop.setAttribute('role', 'tooltip'); document.body.appendChild(pop);
