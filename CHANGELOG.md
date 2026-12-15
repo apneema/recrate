@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.22.0 (Dec 14, 2026)
 - Back and forward: ‹ › next to the list title, ⌘[ / ⌘], or your mouse's back/forward buttons. Back takes you to the view you were in with its filters exactly as they were, the same search and sort, the same track, and the same scroll position.
 - Each view keeps its own filters: Collection, Untagged, every playlist and so on. Opening a playlist shows everything in it; set filters there and they're kept for that playlist. Still saved between sessions.
 - Filters on / off: one click (left of the chips) turns this view's filters off for now; click again to bring them back.
