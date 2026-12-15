@@ -421,6 +421,7 @@ async function edit(edits, label) {
 async function undo() {
   clearTimeout(advT);
   const prev = history.pop(); if (!prev) return toast('Nothing to undo');
+  if (prev.plop) { await api('/api/playlist/undo', {}); await load(); return toast('Undone: ' + prev.plop); }
   const res = await api('/api/edit', {edits:prev});
   applyTracks(res.tracks); $('#pcount').textContent = res.pending; toast('Undone');
 }
@@ -1002,11 +1003,11 @@ function renderNav() {
       const pad = `style="padding-left:${8 + depth * 14}px"`;
       if (p.folder) {
         const k = 'f:' + p.id, closed = shut.has(k);
-        out += `<button class="navi" data-sec="${esc(k)}" aria-expanded="${!closed}" ${pad}><span class="car${closed ? ' shut' : ''}" style="color:var(--faint)">▾</span>${esc(p.name)}</button>` + (closed ? '' : tree(p.id, depth + 1));
+        out += `<button class="navi" data-sec="${esc(k)}" aria-expanded="${!closed}" ${pad}><span class="car${closed ? ' shut' : ''}" style="color:var(--faint)">▾</span>${esc(p.name)}${p.new ? ' <em style="color:var(--warn)">new</em>' : p.renamed || p.moved ? ' <em style="color:var(--warn)">•</em>' : ''}</button>` + (closed ? '' : tree(p.id, depth + 1));
       } else {
         const on = filter.kind === 'pl' && filter.value === p.id;
         const pinned = L.settings.quick.includes(p.id);
-        out += `<button class="navi${on ? ' on' : ''}" data-kind="pl" data-value="${esc(p.id)}" ${pad}>${p.smart ? '⚙︎ ' : ''}${esc(p.name)}${p.new ? ' <em style="color:var(--warn)">new</em>' : ''}<span class="n">${count((t) => t.pl.includes(p.id)) || ''}</span>${p.smart ? '' : `<span class="pin${pinned ? ' on' : ''}" data-pin="${esc(p.id)}" title="${pinned ? 'Unpin' : 'Pin to Q W E R T'}" role="button" aria-label="Pin ${esc(p.name)}">📌</span>`}</button>`;
+        out += `<button class="navi${on ? ' on' : ''}" data-kind="pl" data-value="${esc(p.id)}" ${pad}>${p.smart ? '⚙︎ ' : ''}${esc(p.name)}${p.new ? ' <em style="color:var(--warn)">new</em>' : p.renamed || p.moved ? ' <em style="color:var(--warn)">•</em>' : ''}<span class="n">${count((t) => t.pl.includes(p.id)) || ''}</span>${p.smart ? '' : `<span class="pin${pinned ? ' on' : ''}" data-pin="${esc(p.id)}" title="${pinned ? 'Unpin' : 'Pin to Q W E R T'}" role="button" aria-label="Pin ${esc(p.name)}">📌</span>`}</button>`;
       }
     }
     return out;
@@ -1035,10 +1036,10 @@ const closeNav = () => document.body.classList.remove('navopen');
 $('#navbtn').onclick = () => document.body.classList.toggle('navopen');
 $('#navshade').onclick = closeNav;
 // In-app dialog instead of the browser's confirm() / prompt(), which the Mac window doesn't show.
-function ask(message, {input = false, ok = 'OK', danger = false} = {}) {
+function ask(message, {input = false, ok = 'OK', danger = false, value = '', help = ''} = {}) {
   return new Promise((done) => {
     const m = document.createElement('div'); m.className = 'modal';
-    m.innerHTML = `<div class="dlg" role="dialog" aria-label="${esc(message)}" style="max-width:420px"><div class="hd"><h2 style="font-size:16px">${esc(message)}</h2></div>${input ? '<div class="sec"><input id="askin" style="width:100%" aria-label="' + esc(message) + '"></div>' : ''}<div class="ft"><span style="flex:1"></span><button class="btn" id="askno">Cancel</button><button class="btn primary" id="askok"${danger ? ' style="background:#F0443A;border-color:#F0443A;color:#fff"' : ''}>${esc(ok)}</button></div></div>`;
+    m.innerHTML = `<div class="dlg" role="dialog" aria-label="${esc(message)}" style="max-width:420px"><div class="hd"><h2 style="font-size:16px">${esc(message)}</h2></div>${help ? '<div class="sec help" style="padding-top:0">' + esc(help) + '</div>' : ''}${input ? '<div class="sec"><input id="askin" style="width:100%" aria-label="' + esc(message) + '" value="' + esc(value) + '"></div>' : ''}<div class="ft"><span style="flex:1"></span><button class="btn" id="askno">Cancel</button><button class="btn primary" id="askok"${danger ? ' style="background:#F0443A;border-color:#F0443A;color:#fff"' : ''}>${esc(ok)}</button></div></div>`;
     document.body.appendChild(m);
     const fin = (v) => { m.remove(); document.removeEventListener('keydown', key, true); done(v); };
     const yes = () => fin(input ? (m.querySelector('#askin').value.trim() || null) : true);
@@ -1046,14 +1047,77 @@ function ask(message, {input = false, ok = 'OK', danger = false} = {}) {
     document.addEventListener('keydown', key, true);
     m.querySelector('#askno').onclick = () => fin(input ? null : false); m.querySelector('#askok').onclick = yes;
     m.addEventListener('mousedown', (e) => { if (e.target === m) fin(input ? null : false); });
-    (m.querySelector('#askin') || m.querySelector('#askok')).focus();
+    (m.querySelector('#askin') || m.querySelector('#askok')).focus(); if (m.querySelector('#askin')) m.querySelector('#askin').select();
   });
 }
-async function newPlaylist(name) {
-  name = name ?? await ask('New playlist name', {input:true, ok:'Create'}); if (!name) return null;
-  const r = await api('/api/playlist/new', {name}); L.playlists = r.playlists; renderNav(); toast('Playlist "' + name + '" will be created on sync');
+async function newPlaylist(name, parent) {
+  name = name ?? await ask(parent && parent !== 'root' ? `New playlist in “${plName(parent)}”` : 'New playlist name', {input:true, ok:'Create'}); if (!name) return null;
+  const r = await api('/api/playlist/new', {name, parent}); L.playlists = r.playlists; renderNav(); toast('Playlist "' + name + '" will be created on sync');
   return r.id;
 }
+
+// ---------------------------------------------------------------- playlists & folders: right-click in the sidebar
+// Rename, move, delete and new folders are pending like everything else: nothing changes in rekordbox until Sync, ⌘Z undoes.
+async function plOp(op, label) {
+  const r = await api('/api/playlist/op', op);
+  history.push({plop:label}); if (history.length > 200) history.shift();
+  const gone = op.op === 'delete' && filter.kind === 'pl' && !r.playlists.some((p) => p.id === filter.value);
+  await load();
+  if (gone) setView('all', null, 'Collection');
+  toast(label + ' · on Sync · ⌘Z undoes');
+  return r.id;
+}
+const plKids = (id) => L.playlists.filter((p) => p.parent === id);
+function plDescend(id) { const out = []; const walk = (x) => plKids(x).forEach((k) => { out.push(k); walk(k.id); }); walk(id); return out; }
+function pickFolder(title, exclude) {   // a folder (or the top level) to move something into
+  return new Promise((done) => {
+    const bad = new Set([exclude, ...plDescend(exclude).map((p) => p.id)]);
+    const fs = L.playlists.filter((p) => p.folder && !bad.has(p.id)).sort((a, b) => plPath(a.id).localeCompare(plPath(b.id)));
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="dlg" role="dialog" aria-label="${esc(title)}" style="max-width:420px"><div class="hd"><h2 style="font-size:16px">${esc(title)}</h2></div><div class="sec" style="max-height:50vh;overflow:auto">`
+      + `<button class="pick" data-f="root"><span class="pnm">Top level</span></button>` + fs.map((p) => `<button class="pick" data-f="${esc(p.id)}"><span class="pnm">📁 ${esc(plPath(p.id))}</span></button>`).join('')
+      + `</div><div class="ft"><span style="flex:1"></span><button class="btn" id="pfno">Cancel</button></div></div>`;
+    document.body.appendChild(m);
+    const fin = (v) => { m.remove(); document.removeEventListener('keydown', key, true); done(v); };
+    const key = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fin(null); } };
+    document.addEventListener('keydown', key, true);
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) fin(b.dataset.f); else if (e.target.id === 'pfno') fin(null); });
+    m.addEventListener('mousedown', (e) => { if (e.target === m) fin(null); });
+  });
+}
+async function plMenuAct(a, id) {
+  const p = L.playlists.find((x) => x.id === id), name = p ? p.name : '';
+  if (a === 'rename') { const to = await ask(`Rename ${p.folder ? 'folder' : 'playlist'} “${name}”`, {input:true, ok:'Rename', value:name}); if (to && to !== name) await plOp({op:'rename', id, name:to}, `Renamed “${name}” → “${to}”`); }
+  else if (a === 'move') { const to = await pickFolder(`Move “${name}” to…`, id); if (to && to !== p.parent) await plOp({op:'move', id, parent:to}, `Moved “${name}” to ${to === 'root' ? 'the top level' : '“' + plName(to) + '”'}`); }
+  else if (a === 'delete') {
+    const n = byId.size ? L.tracks.filter((t) => t.pl.includes(id)).length : 0, kids = plDescend(id).filter((k) => !k.folder);
+    const msg = p.folder ? `Delete folder “${name}”${kids.length ? ` and the ${kids.length} playlist${kids.length === 1 ? '' : 's'} in it` : ''}?` : `Delete playlist “${name}”?`;
+    const help = (p.folder ? 'The tracks in them' : n ? `Its ${n} track${n === 1 ? '' : 's'}` : 'Its tracks') + ' stay in your collection. Happens when you Sync; ⌘Z undoes.';
+    if (await ask(msg, {ok:'Delete', danger:true, help})) await plOp({op:'delete', id}, `Deleted “${name}”`);
+  }
+  else if (a === 'newpl') newPlaylist(undefined, p && p.folder ? id : (p ? p.parent : 'root'));
+  else if (a === 'newfolder') { const parent = p && p.folder ? id : (p ? p.parent : 'root'); const nm = await ask(parent !== 'root' ? `New folder in “${plName(parent)}”` : 'New folder name', {input:true, ok:'Create'}); if (nm) await plOp({op:'folder', name:nm, parent}, `New folder “${nm}”`); }
+  else if (a === 'open') goPlaylist(id);
+}
+$('#nav').addEventListener('contextmenu', (e) => {
+  const b = e.target.closest('[data-kind="pl"], [data-sec^="f:"], #newpl, [data-sec="playlists"]'); if (!b) return;
+  e.preventDefault(); closeTrackMenu();
+  const id = b.dataset.kind === 'pl' ? b.dataset.value : (b.dataset.sec || '').startsWith('f:') ? b.dataset.sec.slice(2) : null;
+  const p = id && L.playlists.find((x) => x.id === id);
+  const item = (act, text, extra = '') => `<button class="gopt" data-act="${act}"${extra}><span class="gn">${text}</span><span class="gc"></span></button>`;
+  let h = '';
+  if (!p) h += item('newpl', 'New playlist…') + item('newfolder', 'New folder…');
+  else {
+    if (!p.folder) h += item('open', 'Open');
+    h += item('rename', 'Rename…') + item('move', 'Move to folder…');
+    h += '<div class="cmsep"></div>' + (p.folder ? item('newpl', 'New playlist in this folder…') + item('newfolder', 'New folder inside…') : item('newpl', 'New playlist next to it…') + item('newfolder', 'New folder next to it…'));
+    h += '<div class="cmsep"></div>' + item('delete', p.folder ? 'Delete folder…' : 'Delete playlist…', ' style="color:#FF8A80"');
+  }
+  const m = document.createElement('div'); m.id = 'trackmenu'; m.className = 'ctxmenu'; m.setAttribute('role', 'menu'); m.innerHTML = h; document.body.appendChild(m);
+  m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.top = Math.max(8, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+  m.addEventListener('click', (ev) => { const x = ev.target.closest('[data-act]'); if (!x) return; closeTrackMenu(); plMenuAct(x.dataset.act, id); });
+});
 
 // ---------------------------------------------------------------- tag panel
 function sel() { return [...selected].map((id) => byId.get(id)).filter(Boolean); }
@@ -2154,7 +2218,7 @@ async function openSync() {
   const dot = (c) => c.field === 'color' && moodOf(c.to) ? `<span class="sw" style="background:${moodOf(c.to).hex}"></span>` : '';
   const draw = () => {
     const n = (f) => pv.changes.filter((c) => f(c.field)).length;
-    const total = pv.changes.length + pv.conflicts.filter((c) => (choices[c.key] || 'app') === 'app').length;
+    const plo = pv.pl_ops || [], total = pv.changes.length + plo.length + pv.conflicts.filter((c) => (choices[c.key] || 'app') === 'app').length;
     const rbOpen = pv.rekordbox_running;
     const go = rbOpen ? '<button class="btn primary" data-act="recheck">Check again</button>' : `<button class="btn primary" data-act="apply" ${total ? '' : 'disabled'}>Write ${total} change${total === 1 ? '' : 's'}</button>`;
     let h = `<div class="hd" style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1"><h2 id="syt">Sync to rekordbox</h2><div class="help">Nothing is written until you confirm. Changes go into rekordbox's database and the files' tags.</div></div>${go}</div>`;
@@ -2171,7 +2235,8 @@ async function openSync() {
       h += `</div>`;
     }
     h += `<div class="sec"><div class="navh" style="padding:0 0 4px">Going to rekordbox</div>`;
-    if (!pv.changes.length) h += `<div class="help">No changes${pv.conflicts.length ? ' besides the ones above' : ''}.</div>`;
+    for (const t of plo) h += `<div class="chg"><div><b style="font-weight:500">${esc(t)}</b></div><div class="help">Playlists</div><div></div></div>`;
+    if (!pv.changes.length && !plo.length) h += `<div class="help">No changes${pv.conflicts.length ? ' besides the ones above' : ''}.</div>`;
     for (const c of pv.changes.slice(0, 200)) h += `<div class="chg"><div><b style="font-weight:500">${esc(c.title)}</b><div class="help">${esc(c.artist)}</div></div><div class="help">${fname(c)}</div><div>${c.field.startsWith('pl:') ? (c.to ? '+ ' : '− ') + esc(c.playlist) : `<span class="from">${esc(fmt(c.field, c.from))}</span> → ${dot(c)}${esc(fmt(c.field, c.to))}`}</div></div>`;
     if (pv.changes.length > 200) h += `<div class="help">+ ${pv.changes.length - 200} more</div>`;
     h += `</div><div class="ft"><button class="btn" id="discard">Discard all</button><span class="help" style="flex:1">Undo after syncing: restore the backup folder, or change the tags back here.</span>
@@ -2191,7 +2256,7 @@ async function openSync() {
         const r = await api('/api/sync/apply', {choices});
         if (!r.ok) { toast(r.error); pv = await api('/api/sync/preview'); return draw(); }
         const probs = r.files.problems;
-        m.querySelector('.dlg').innerHTML = `<div class="hd"><h2>Synced</h2></div><div class="sec"><p>${r.written} change${r.written === 1 ? '' : 's'} written to rekordbox.${r.kept_rekordbox ? ' Kept rekordbox’s value on ' + r.kept_rekordbox + '.' : ''}${r.removed ? ' Removed ' + r.removed + ' track' + (r.removed === 1 ? '' : 's') + '; ' + r.trash.ok + ' file' + (r.trash.ok === 1 ? '' : 's') + ' moved to the Trash.' + (r.trash.problems.length ? ' Couldn’t trash: ' + r.trash.problems.map((x) => esc(x.title) + ' (' + esc(x.result) + ')').join(', ') + '.' : '') : ''}</p>
+        m.querySelector('.dlg').innerHTML = `<div class="hd"><h2>Synced</h2></div><div class="sec"><p>${r.written} change${r.written === 1 ? '' : 's'} written to rekordbox.${r.playlists ? ' ' + r.playlists + ' playlist change' + (r.playlists === 1 ? '' : 's') + '.' : ''}${r.kept_rekordbox ? ' Kept rekordbox’s value on ' + r.kept_rekordbox + '.' : ''}${r.removed ? ' Removed ' + r.removed + ' track' + (r.removed === 1 ? '' : 's') + '; ' + r.trash.ok + ' file' + (r.trash.ok === 1 ? '' : 's') + ' moved to the Trash.' + (r.trash.problems.length ? ' Couldn’t trash: ' + r.trash.problems.map((x) => esc(x.title) + ' (' + esc(x.result) + ')').join(', ') + '.' : '') : ''}</p>
           <p class="help">File tags updated on ${r.files.ok} track${r.files.ok === 1 ? '' : 's'}.${r.backup ? '<br>Backup: ' + esc(r.backup) : ''}</p>
           ${probs.length ? '<p style="color:var(--warn)">Couldn’t update these files (rekordbox is still updated):</p>' + probs.map((p) => `<div class="help">${esc(p.title)}: ${esc(p.result)}</div>`).join('') : ''}</div>
           <div class="ft"><span style="flex:1"></span><button class="btn primary" id="done">Done</button></div>`;

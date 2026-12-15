@@ -7,6 +7,7 @@ Reads rekordbox's database directly (works while rekordbox is open). Your edits 
 "pending" until you press Sync, which only runs with rekordbox closed, backs up master.db
 first, writes to rekordbox, and mirrors comment / stars / mood into the MP3 tags.
 """
+import datetime
 import json
 import os
 import re
@@ -275,18 +276,70 @@ def to_trash(path):
         return f"couldn't move to Trash ({err or e})"
 
 
-def write_to_rekordbox(changes, new_playlists):
-    """changes: [{id, field, value}]. Everything lands in one commit, or nothing does."""
+def deleted_ids(pl_ops, new_playlists, new_parent, base=()):
+    """Every playlist id a pending delete takes away, children of deleted folders included."""
+    parent = {p["id"]: p["parent"] for p in base}
+    parent.update({k: (new_parent or {}).get(k, "root") for k in new_playlists})
+    dead = set()
+    for op in pl_ops:
+        if op["op"] == "folder":
+            parent[op["id"]] = op.get("parent") or "root"
+        elif op["op"] == "move":
+            parent[op["id"]] = op.get("parent") or "root"
+        elif op["op"] == "delete":
+            dead.add(op["id"])
+    grew = True
+    while grew:
+        grew = False
+        for k, v in parent.items():
+            if v in dead and k not in dead:
+                dead.add(k); grew = True
+    return dead
+
+
+def write_to_rekordbox(changes, new_playlists, pl_ops=(), new_parent=None):
+    """changes: [{id, field, value}]; pl_ops: playlist renames / moves / deletes / new folders, in order.
+    Everything lands in one commit, or nothing does."""
     db = open_db()
     try:
         _, mood_to_id = color_maps(db.session.execute(text("SELECT ID, Commnt FROM djmdColor")).fetchall())
         created = {}
         fmt = cue_format(db) if any(c["field"].startswith("cue:") for c in changes) else None
+        new_parent = new_parent or {}
+        dead = deleted_ids(pl_ops, new_playlists, new_parent)
         used = {c["field"][3:] for c in changes if c["field"].startswith("pl:")}
+        real = lambda pid: created.get(pid, pid) if pid and pid != "root" else None
+        for op in pl_ops:   # new folders first, so playlists can go in them
+            if op["op"] == "folder" and op["id"] not in dead:
+                created[op["id"]] = str(db.create_playlist_folder(op["name"], parent=real(op.get("parent"))).ID)
         for tmp, name in new_playlists.items():
-            if tmp in used:
-                created[tmp] = str(db.create_playlist(name).ID)
+            if tmp in used and tmp not in dead:
+                created[tmp] = str(db.create_playlist(name, parent=real(new_parent.get(tmp))).ID)
+        for op in pl_ops:
+            pid = op["id"]
+            if pid.startswith("new-") and pid not in created:
+                continue   # a new playlist that was never used, or was deleted again
+            if op["op"] == "rename":
+                db.rename_playlist(real(pid), op["name"])
+            elif op["op"] == "move":
+                to = real(op.get("parent"))
+                if to is None:   # top level: pyrekordbox's move only knows folders, so set it directly
+                    pl = db.get_playlist(ID=real(pid)); pl.ParentID = "root"; pl.Seq = db.get_playlist(ParentID="root").count() + 1; pl.updated_at = datetime.datetime.now()
+                else:
+                    db.move_playlist(real(pid), parent=to)
+                if getattr(db, "playlist_xml", None) is not None:   # pyrekordbox's move skips rekordbox's playlist file
+                    try:
+                        db.playlist_xml.update(real(pid), parent_id=to or "root")
+                    except ValueError:
+                        pass
+        changes = [c for c in changes if not (c["field"].startswith("pl:") and c["field"][3:] in dead)]
         removing = {ch["id"] for ch in changes if ch["field"] == "remove" and ch["value"]}
+        for op in pl_ops:   # deletes last; the tracks stay in the collection
+            if op["op"] == "delete" and not op["id"].startswith("new-"):
+                try:
+                    db.delete_playlist(op["id"])
+                except (ValueError, KeyError):
+                    pass   # already gone (its folder was deleted)
         for ch in changes:
             if ch["id"] in removing:
                 continue   # handled below, after the other tracks' changes
@@ -654,6 +707,7 @@ class State:
         self.lock = threading.Lock()
         DATA.mkdir(parents=True, exist_ok=True)
         self.pending = self._load("pending.json", {"tracks": {}, "new_playlists": {}})
+        self.pending.setdefault("pl_ops", []); self.pending.setdefault("new_parent", {})
         self.settings = self._load("settings.json", {"quick": []})
         self.tracks, self.playlists, self.loaded_at = {}, [], 0
         self.reload()
@@ -682,13 +736,16 @@ class State:
     def view(self, tid):
         """A track as the app shows it: rekordbox values with your pending edits on top."""
         t = {k: v for k, v in self.tracks[tid].items() if not k.startswith("_")}
-        t["pl"] = list(t["pl"])
+        dead = self.dead_pl()
+        t["pl"] = [x for x in t["pl"] if x not in dead]
         t["hot"] = dict(self.tracks[tid].get("_hot", {}))
         t["remove"] = False
         p = self.pending["tracks"].get(tid, {})
         for f, e in p.items():
             if f.startswith("pl:"):
                 pid = f[3:]
+                if pid in dead:
+                    continue
                 if e["value"] and pid not in t["pl"]:
                     t["pl"].append(pid)
                 if not e["value"] and pid in t["pl"]:
@@ -701,12 +758,54 @@ class State:
         return t
 
     def all_playlists(self):
-        extra = [{"id": k, "name": v, "parent": "root", "seq": 10**6, "folder": False, "smart": False, "new": True}
-                 for k, v in self.pending["new_playlists"].items()]
-        return self.playlists + extra
+        """rekordbox's playlists with your pending renames, moves, deletes and new ones applied."""
+        np_ = self.pending.get("new_parent", {})
+        pls = [dict(p) for p in self.playlists] + [{"id": k, "name": v, "parent": np_.get(k, "root"), "seq": 10**6, "folder": False, "smart": False, "new": True}
+                                                     for k, v in self.pending["new_playlists"].items()]
+        by = {p["id"]: p for p in pls}
+        for i, op in enumerate(self.pending.get("pl_ops", [])):
+            if op["op"] == "folder":
+                p = {"id": op["id"], "name": op["name"], "parent": op.get("parent") or "root", "seq": 10**6 + i, "folder": True, "smart": False, "new": True}
+                pls.append(p); by[p["id"]] = p
+            elif op["id"] in by:
+                p = by[op["id"]]
+                if op["op"] == "rename":
+                    p["name"], p["renamed"] = op["name"], True
+                elif op["op"] == "move":
+                    p["parent"], p["seq"], p["moved"] = op.get("parent") or "root", 10**6 + i, True
+        dead = deleted_ids(self.pending.get("pl_ops", []), self.pending["new_playlists"], np_, self.playlists)
+        return [p for p in pls if p["id"] not in dead]
+
+    def dead_pl(self):
+        """Playlists a pending delete takes away (cached until the playlist changes do)."""
+        key = json.dumps([self.pending.get("pl_ops", []), self.pending.get("new_parent", {})])
+        if getattr(self, "_dead_key", None) != key:
+            self._dead_key = key
+            self._dead = deleted_ids(self.pending.get("pl_ops", []), self.pending["new_playlists"], self.pending.get("new_parent", {}), self.playlists)
+        return self._dead
+
+    def pl_op(self, op):
+        ok = {"rename", "move", "delete", "folder"}
+        if op.get("op") not in ok:
+            raise ValueError("unknown playlist change")
+        o = {"op": op["op"], "id": str(op.get("id") or "")}
+        if o["op"] in ("rename", "folder"):
+            o["name"] = str(op.get("name") or "").strip()[:120] or "New folder"
+        if o["op"] in ("move", "folder"):
+            o["parent"] = str(op.get("parent") or "root")
+        if o["op"] == "folder":
+            o["id"] = "new-f" + str(int(time.time() * 1000))
+        self.pending["pl_ops"].append(o)
+        self._save("pending.json", self.pending)
+        return o["id"]
+
+    def pl_undo(self):
+        if self.pending.get("pl_ops"):
+            self.pending["pl_ops"].pop()
+            self._save("pending.json", self.pending)
 
     def pending_count(self):
-        return sum(len(v) for v in self.pending["tracks"].values())
+        return sum(len(v) for v in self.pending["tracks"].values()) + len(self.pending.get("pl_ops", []))
 
     def edit(self, edits):
         changed = set()
@@ -747,9 +846,11 @@ class State:
         self._save("pending.json", self.pending)
         return [self.view(t) for t in changed]
 
-    def new_playlist(self, name):
+    def new_playlist(self, name, parent=None):
         tmp = "new-" + str(int(time.time() * 1000))
         self.pending["new_playlists"][tmp] = name.strip()[:120] or "New playlist"
+        if parent and parent != "root":
+            self.pending.setdefault("new_parent", {})[tmp] = str(parent)
         self._save("pending.json", self.pending)
         return tmp
 
@@ -773,7 +874,20 @@ class State:
                     conflicts.append(row)
                 else:
                     changes.append(row)
-        return {"changes": changes, "conflicts": conflicts, "already": already,
+        base = {p["id"]: p["name"] for p in self.playlists}
+        base.update(self.pending["new_playlists"])
+        names, pl_rows = dict(base), []
+        for op in self.pending.get("pl_ops", []):
+            nm = names.get(op["id"], "?")
+            if op["op"] == "rename":
+                pl_rows.append(f"Rename playlist “{nm}” → “{op['name']}”"); names[op["id"]] = op["name"]
+            elif op["op"] == "move":
+                pl_rows.append(f"Move “{nm}” into {('“' + names.get(op['parent'], '?') + '”') if op.get('parent') not in (None, '', 'root') else 'the top level'}")
+            elif op["op"] == "delete":
+                pl_rows.append(f"Delete “{nm}” (its tracks stay in your collection)")
+            elif op["op"] == "folder":
+                pl_rows.append(f"New folder “{op['name']}”"); names[op["id"]] = op["name"]
+        return {"changes": changes, "conflicts": conflicts, "already": already, "pl_ops": pl_rows,
                 "rekordbox_running": rb_running(), "pending": self.pending_count()}
 
     def sync(self, choices):
@@ -783,10 +897,12 @@ class State:
         todo = pv["changes"] + [c for c in pv["conflicts"] if choices.get(c["key"], "app") == "app"]
         report = {"ok": True, "written": len(todo), "kept_rekordbox": len(pv["conflicts"]) - (len(todo) - len(pv["changes"])),
                   "files": {"ok": 0, "problems": []}}
-        if todo:
+        ops = self.pending.get("pl_ops", [])
+        report["playlists"] = len(ops)
+        if todo or ops:
             report["backup"] = str(backup_db())
             write_to_rekordbox([{"id": c["id"], "field": c["field"], "value": c["to"]} for c in todo],
-                               self.pending["new_playlists"])
+                               self.pending["new_playlists"], ops, self.pending.get("new_parent", {}))
             gone = {c["id"] for c in todo if c["field"] == "remove" and c["to"]}
             report["relinked"] = [self.view(c["id"])["title"] for c in todo if c["field"] == "path"]
             report["removed"], report["trash"] = len(gone), {"ok": 0, "problems": []}
@@ -811,13 +927,13 @@ class State:
                     report["files"]["ok"] += 1
                 else:
                     report["files"]["problems"].append({"title": v["title"], "result": res})
-        self.pending = {"tracks": {}, "new_playlists": {}}
+        self.pending = {"tracks": {}, "new_playlists": {}, "pl_ops": [], "new_parent": {}}
         self._save("pending.json", self.pending)
         self.reload()
         return report
 
     def discard(self):
-        self.pending = {"tracks": {}, "new_playlists": {}}
+        self.pending = {"tracks": {}, "new_playlists": {}, "pl_ops": [], "new_parent": {}}
         self._save("pending.json", self.pending)
 
 
@@ -971,8 +1087,14 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == "/api/edit":
                     self._json({"tracks": S.edit(b.get("edits", [])), "pending": S.pending_count()})
                 elif u.path == "/api/playlist/new":
-                    tmp = S.new_playlist(b.get("name", ""))
+                    tmp = S.new_playlist(b.get("name", ""), b.get("parent"))
                     self._json({"id": tmp, "playlists": S.all_playlists()})
+                elif u.path == "/api/playlist/op":   # rename / move / delete / new folder, pending until Sync
+                    pid = S.pl_op(b)
+                    self._json({"id": pid, "playlists": S.all_playlists(), "pending": S.pending_count()})
+                elif u.path == "/api/playlist/undo":
+                    S.pl_undo()
+                    self._json({"playlists": S.all_playlists(), "pending": S.pending_count()})
                 elif u.path == "/api/settings":
                     if "quick" in b:
                         S.settings["quick"] = [str(x) for x in b["quick"]][:5]
