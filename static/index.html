@@ -75,7 +75,10 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .dupb.keep{background:#1F3A26;color:#3CCB5A}
 .delbar{background:#3A1F1F;color:#FF8A80;border-radius:6px;padding:8px 10px;font-size:13px}.delbar .golink{color:#FFD0CC}
 .dupbox{border:1px solid #3A3F4A;border-radius:8px;padding:10px}
-.dprow{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;font-size:13px}.dprow .dpt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dprow.keep .dpt{color:var(--text)}
+.dprow{display:grid;grid-template-columns:20px minmax(0,1fr) 28px;gap:8px;align-items:center;padding:5px 6px;margin:0 -6px;border-radius:6px;font-size:13px}.dprow .dpt{display:flex;flex-direction:column;min-width:0}.dprow .dpt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dprow[data-dupgo]{cursor:pointer}.dprow[data-dupgo]:hover,.dprow[data-dupgo]:focus-visible{background:var(--field);outline:none}.dprow[data-dupgo] .dpn{text-decoration:underline;text-decoration-color:#3A3F4A;text-underline-offset:3px}
+.dpplay{width:26px;height:26px;border:1px solid #3A3F4A;border-radius:50%;background:none;color:var(--text2);font-size:10px;cursor:pointer}.dpplay:hover{color:var(--text);border-color:var(--text)}
+.backbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}#dupback{height:28px;padding:0 10px;border-radius:6px;border:1px solid var(--text);background:none;color:var(--text);font-size:13px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dupback:hover{background:var(--field)}.dprow.keep .dpt{color:var(--text)}
 .dpg{border-bottom:1px solid var(--line);padding:6px 0}
 .mrow{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.mrow select{max-width:100%;background:var(--field);color:var(--text);border:1px solid #3A3F4A;border-radius:4px}
 .krow.nokey>span:first-child{color:#FF8A80}.bang{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#F0443A;color:#fff;font-size:11px;margin-right:6px}
@@ -838,7 +841,7 @@ $('#rows').addEventListener('mousedown', (e) => {
   } else if (e.metaKey || e.ctrlKey) {
     selected.has(id) ? selected.delete(id) : selected.add(id); anchor = id;
   } else { selected = new Set([id]); anchor = id; }
-  cursor = id; paintSel(); renderPanel();
+  cursor = id; backTo = null; paintSel(); renderPanel();
 });
 // update highlight in place (re-drawing the rows here would swallow the double-click)
 function paintSel() {
@@ -870,7 +873,7 @@ function moveCursor(d) {
   if (!view.length) return;
   let i = cursor ? view.indexOf(cursor) : -1;
   i = Math.max(0, Math.min(view.length - 1, i + d));
-  cursor = view[i]; selected = new Set([cursor]); anchor = cursor;
+  cursor = view[i]; selected = new Set([cursor]); anchor = cursor; backTo = null;
   const sc = $('#scroll'), y = i * ROW_H;
   if (y < sc.scrollTop) sc.scrollTop = y; else if (y + ROW_H > sc.scrollTop + sc.clientHeight) sc.scrollTop = y + ROW_H - sc.clientHeight;
   renderRows(); renderPanel();
@@ -1012,12 +1015,16 @@ function renderPanel() {
   const one = ts.length === 1 ? ts[0] : null;
   const cm = one ? moodOf(one.color) : null;
   let h = '';
+  if (backTo && byId.has(backTo.id) && !(one && one.id === backTo.id)) h += `<div class="backbar"><button id="dupback">← Back to <b>${esc(byId.get(backTo.id).title)}</b></button>${one && !view.includes(one.id) ? '<span class="help">This copy isn\'t in the list you\'re viewing</span>' : ''}</div>`;
   if (one && one.remove) h += `<div class="delbar">Deleting on Sync: removed from rekordbox, file to the Trash. <button class="golink" id="undel">Keep it</button></div>`;
   const dk = one && DUP().key.get(one.id);
   if (dk) {
     const ids = DUP().groups.get(dk) || [], plan = dupePlan(ids), others = ids.map((x) => byId.get(x)).filter((x) => x && x.id !== one.id);
     h += `<div class="dupbox"><div class="navh" style="padding:0 0 6px">${others.length} other cop${others.length === 1 ? 'y' : 'ies'} of this track</div>`;
-    for (const o of [one, ...others]) { const ks = keepScore(o); h += `<div class="dprow${plan && plan.keep.id === o.id ? ' keep' : ''}"><span>${plan && plan.keep.id === o.id ? '⭐' : DUP().byId.get(o.id) === 'other version' ? '≈' : '·'}</span><span class="dpt">${o.id === one.id ? '<b>This one</b>' : esc(o.title)} <span class="help">${fmtTime(o.length)}${o.bitrate ? ' · ' + o.bitrate + ' kbps' : ''}</span></span><span class="help">${esc(ks.why)}${ks.missing ? ' · file missing' : ''}</span></div>`; }
+    for (const o of [one, ...others]) { const ks = keepScore(o), me = o.id === one.id, f = fmtOf(o), q = f && f !== 'MP3' ? f : o.bitrate ? o.bitrate + ' kbps' : '';
+      h += `<div class="dprow${plan && plan.keep.id === o.id ? ' keep' : ''}${me ? ' me' : ''}"${me ? '' : ` data-dupgo="${esc(o.id)}" role="button" tabindex="0" title="Open this copy (← Back brings you here again)"`}><span>${plan && plan.keep.id === o.id ? '⭐' : DUP().byId.get(o.id) === 'other version' ? '≈' : '·'}</span>`
+        + `<span class="dpt"><span class="dpn">${me ? '<b>This one</b>' : esc(o.title) + ' <span style="color:var(--muted)">— ' + esc(o.artist) + '</span>'}</span><span class="help">${[fmtTime(o.length), q, me ? '' : o.genre, ks.why + (ks.missing ? ' · file missing' : '')].filter(Boolean).map(esc).join(' · ')}</span></span>`
+        + `<button class="dpplay" data-dupplay="${esc(o.id)}" aria-label="Play ${me ? 'this one' : esc(o.title)}" title="Play">▶</button></div>`; }
     h += `<div class="frow" style="margin-top:6px">${plan && plan.keep.id !== one.id && DUP().byId.get(one.id) !== 'other version' ? '<button class="stog" id="dupkeep">Keep this one</button>' : ''}${plan ? `<button class="stog" id="dupclean">Merge &amp; remove ${plan.drop.length} cop${plan.drop.length === 1 ? 'y' : 'ies'}</button>` : '<span class="help">Different versions: nothing to remove.</span>'}</div></div>`;
   }
   h += `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
@@ -1201,6 +1208,22 @@ function goPlaylist(id) {
   filter = {kind:'pl', value:id}; $('#viewname').textContent = plName(id); renderNav(); refilter();
   const i = view.indexOf(cursor); if (i >= 0) $('#scroll').scrollTop = Math.max(0, i * ROW_H - $('#scroll').clientHeight / 3);
 }
+// duplicate box: open another copy, then come back to where you were
+let backTo = null;
+function goTrack(id) {
+  cursor = id; selected = new Set([id]); anchor = id;
+  const i = view.indexOf(id), sc = $('#scroll');
+  if (i >= 0 && (i * ROW_H < sc.scrollTop || (i + 1) * ROW_H > sc.scrollTop + sc.clientHeight)) sc.scrollTop = Math.max(0, i * ROW_H - sc.clientHeight / 2);
+  renderRows(); renderPanel();
+}
+function dupGo(id) { if (!backTo) backTo = {id:cursor, top:$('#scroll').scrollTop}; goTrack(id); }
+function dupBack() { const b = backTo; backTo = null; if (!b || !byId.has(b.id)) return renderPanel(); goTrack(b.id); $('#scroll').scrollTop = b.top; renderRows(); }
+$('#panel').addEventListener('click', (e) => {
+  const pl = e.target.closest('[data-dupplay]'); if (pl) { e.stopPropagation(); playTrack(pl.dataset.dupplay); return; }
+  const g = e.target.closest('[data-dupgo]'); if (g) { e.stopPropagation(); dupGo(g.dataset.dupgo); return; }
+  if (e.target.closest('#dupback')) { e.stopPropagation(); dupBack(); }
+}, true);
+$('#panel').addEventListener('keydown', (e) => { const g = e.target.closest('[data-dupgo]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); dupGo(g.dataset.dupgo); } });
 $('#panel').addEventListener('click', (e) => {
   if (e.target.closest('#undel')) return edit(sel().map((t) => ({id:t.id, field:'remove', value:false})), 'Kept');
   if (e.target.closest('#dupkeep')) { const t = sel()[0]; DUPKEEP.set(DUP().key.get(t.id), t.id); renderRows(); return renderPanel(); }

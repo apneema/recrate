@@ -3,6 +3,7 @@
 ## Unreleased (held for the next combined push)
 - Add a word: words that are also a genre name (Ambient, Indie…) are suggested as soon as you start typing them, instead of only after you've typed the whole word.
 - Playlist and genre search is looser: capitals, underscores, dashes, dots and brackets don't matter and words can be in any order, so "tech house" finds "Tech_House" and "techno peak" finds "Techno (Peak Time / Driving)". "+ New playlist" / "+ New genre" only appears when nothing like it exists.
+- Duplicate box: click another copy to open it in the panel (even if it isn't in the list you're viewing); "← Back to …" at the top of the panel takes you back to the track you were on, at the same spot in the list. ▶ plays any copy so you can compare. Each copy shows title, artist, length, kbps (or format), genre and what it has; the title no longer gets squeezed out.
 
 ## 1.21.0 (Dec 14, 2026)
 - Right-click a column header to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one), Comment (contains, or empty). Click Playlists to filter too. Filters stay on in every playlist and view and are still on next time you open the app. Active filters show as chips above the list, each with ×, plus Clear all; filtered columns get a dot.
