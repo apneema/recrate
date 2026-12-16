@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- Clean up words / genres: the All list reads down each column (A, B, C… down the first column, then the next), not across rows.
+- Tick several words or genres and **Remove N ticked** takes them all off every track in one go (genres leave those tracks with no genre). Confirms first; ⌘Z undoes.
+
 ## 1.26.0 (Dec 16, 2026)
 - Clean up words / genres: sort the All list by **Most used** or **A–Z**, so similar ones (Dub, Dub Techno, Dubby) sit side by side for ticking. Your choice is remembered.
 - **Clean up genres** (sidebar, under Clean up words): finds genres that are the same thing written differently — capitals, dashes, slashes, “&” vs “and”, word order (“Techno / Dub Techno” = “Dub Techno/Techno”), singular/plural, and likely typos (those start unticked so you check them). Pick the genre to keep and merge one group or all ticked groups. Below that, every genre with its track count: tick several and merge them into one (e.g. Tech House + Tech-House + tech house → Tech House), rename, or remove. Pending until Sync; ⌘Z undoes.
