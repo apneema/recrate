@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.25.0 (Dec 15, 2026)
 - The “BPM / Key” button is now called **Filters**, and its File row is now **Quality** (MP3 320 / MP3 under 320 / Not MP3). The button shows what's on, e.g. “120–128 · MP3 320”.
 - Filters on / off is now a clear switch (green when on), with an amber “Filters are off · showing everything” note when off. Picking or changing any filter turns this view's filters back on, so a filter you just set never silently does nothing.
 - Playlists and folders: right-click one in the sidebar for **Rename…**, **Move to folder…** (or the top level), **Delete…**, **New playlist** / **New folder** inside or next to it, and Open. Right-click “Playlists” or “+ New playlist” for a new playlist or folder at the top level. Deleting a playlist or folder never touches the tracks; they stay in your collection. Like every other change these wait for Sync (renamed or moved ones show an orange •, new ones “new”), show up in the Sync window, and ⌘Z undoes them.
