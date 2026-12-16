@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.27.0 (Dec 16, 2026)
 - Clean up words / genres: the All list reads down each column (A, B, C… down the first column, then the next), not across rows.
 - Tick several words or genres and **Remove N ticked** takes them all off every track in one go (genres leave those tracks with no genre). Confirms first; ⌘Z undoes.
 
