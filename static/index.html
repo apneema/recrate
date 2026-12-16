@@ -730,6 +730,7 @@ function replaceWords(from, to) {   // edits that turn every spelling in `from` 
   }
   return e;
 }
+let cleanSort = (() => { try { return localStorage.getItem('djlib.cleanSort') || 'n'; } catch (_) { return 'n'; } })();   // All words / genres: 'n' most used, 'az'
 function openWordCleanup(kind = 'words') {
   const G = kind === 'genres';
   const A = G ? {title:'Clean up genres', one:'genre', many:'genres', groups:genreGroups, all:allGenresN, replace:replaceGenres,
@@ -750,6 +751,7 @@ function openWordCleanup(kind = 'words') {
   const draw = () => {
     GG = null; groups = A.groups();
     const all = A.all().filter((w) => !q || looseHas(w.word, q));
+    if (cleanSort === 'az') all.sort((a, b) => a.word.localeCompare(b.word, undefined, {sensitivity:'base', numeric:true}));   // A–Z puts Dub, Dub Techno, Dubby side by side
     let h = `<div class="hd"><h2>${A.title}</h2><div class="help">${A.intro}</div></div><div class="sec" style="max-height:62vh;overflow:auto">`;
     h += `<div class="navh" style="padding:0 0 6px">Similar ${A.many} (${groups.length})</div>`;
     if (!groups.length) h += '<div class="help">Nothing similar left. 🎉</div>';
@@ -757,7 +759,7 @@ function openWordCleanup(kind = 'words') {
       const k = keep.get(gi) || g.words[0].word, on = !skip.has(gi), total = g.words.reduce((x, w) => x + w.n, 0);
       h += `<div class="wgrp${on ? '' : ' off'}"><label class="wtick"><input type="checkbox" data-gon="${gi}"${on ? ' checked' : ''}></label><div class="wopts">${g.words.map((w) => `<label class="wopt${w.word === k ? ' keep' : ''}"><input type="radio" name="g${gi}" data-g="${gi}" value="${esc(w.word)}"${w.word === k ? ' checked' : ''}> ${esc(w.word)} <span class="gc">${w.n}</span></label>`).join('')}</div><span class="help">${g.why === 'likely typo' ? '<b style="color:var(--warn)">check: likely typo</b>' : esc(g.why)} · ${total} tracks</span><button class="stog" data-merge="${gi}">Merge into “${esc(k)}”</button></div>`;
     });
-    h += `<div class="navh" style="padding:16px 0 6px">All ${A.many} (${A.all().length})</div><input id="wq" placeholder="Filter…" value="${esc(q)}" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;margin-bottom:8px">`;
+    h += `<div class="navh" style="padding:16px 0 6px">All ${A.many} (${A.all().length})</div><input id="wq" placeholder="Filter…" value="${esc(q)}" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;margin-bottom:8px"> <span class="frow" style="display:inline-flex;margin-left:8px;vertical-align:top"><span class="help">Sort</span><button class="stog" data-csort="n" aria-pressed="${cleanSort !== 'az'}">Most used</button><button class="stog" data-csort="az" aria-pressed="${cleanSort === 'az'}">A–Z</button></span>`;
     h += `${(() => { if (!wsel.size) return `<div class="help" style="margin-bottom:6px">Tick ${A.many} to merge them into one.</div>`;
       const ws = [...wsel.keys()], cnt = (x) => (A.all().find((w) => w.word === x) || {n:0}).n; if (!wsel.has(wmain)) wmain = ws.slice().sort((a, b) => cnt(b) - cnt(a))[0];
       return `<div class="wmerge"><span>${ws.length < 2 ? `Tick at least one more ${A.one}, then merge them into:` : `Merge ${ws.length} ticked ${A.many} into:`}</span>${ws.map((x) => `<label class="wopt${x === wmain ? ' keep' : ''}"><input type="radio" name="wmain" data-wmain="${esc(x)}"${x === wmain ? ' checked' : ''}>${esc(x)} <span class="gc">${cnt(x)}</span></label>`).join('')}<span style="flex:1"></span><button class="btn primary" id="wmergego" ${ws.length < 2 ? 'disabled' : ''}>Merge into “${esc(wmain)}”</button><button class="kx" id="wselclear">Clear ticks</button></div>`; })()}
@@ -801,6 +803,7 @@ function openWordCleanup(kind = 'words') {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'wclose') return close();
     if (b.id === 'wselclear') { wsel = new Map(); draw(); return; }
+    if (b.dataset.csort) { cleanSort = b.dataset.csort; try { localStorage.setItem('djlib.cleanSort', cleanSort); } catch (_) {} draw(); return; }
     if (b.id === 'wmergego') { const from = [...wsel.keys()].filter((x) => x !== wmain), e2 = A.replace(from, wmain);
       if (e2.length) await edit(e2, `Merged ${from.map((x) => '“' + x + '”').join(', ')} into “${wmain}” on ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`);
       wsel = new Map(); GG = null; draw(); renderNav(); if (G) fillGenres(); return; }
