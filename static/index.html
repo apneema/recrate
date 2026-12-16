@@ -123,7 +123,11 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .dpcmp{display:grid;grid-template-columns:62px repeat(var(--n),minmax(0,1fr));gap:3px 8px;margin-top:8px;font-size:12px;border-top:1px solid #3A3F4A;padding-top:8px}
 .dpcmp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dpcmp .dph{font-weight:600;color:var(--text)}.dpcmp .dpl{color:var(--faint)}.dpcmp .same{color:var(--faint)}.dpcmp .diff{color:var(--text)}
 .hnav{display:flex;gap:2px;margin-right:-2px}.hnav button{width:26px;height:26px;border:1px solid #3A3F4A;border-radius:6px;background:none;color:var(--text);font-size:18px;line-height:1;cursor:pointer;padding:0 0 2px}.hnav button:disabled{opacity:.3;cursor:default}.hnav button:not(:disabled):hover{background:var(--field)}
-#chips.paused .chip{opacity:.45}.chip.aside{opacity:.45}.chip i{font-style:normal;color:var(--muted)}
+#chips.paused .chip{opacity:.45}
+.fsw{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px 0 4px;border-radius:12px;border:1px solid #3A3F4A;background:none;color:var(--muted);font-size:12px;cursor:pointer}
+.fsw .knob{width:26px;height:16px;border-radius:8px;background:#3A3F4A;position:relative;flex-shrink:0}.fsw .knob::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#8A909C;transition:left .15s}
+.fsw.on{color:var(--text)}.fsw.on .knob{background:#3CCB5A}.fsw.on .knob::after{left:12px;background:#fff}
+.foff{font-size:12px;color:#E0B341}.chip.aside{opacity:.45}.chip i{font-style:normal;color:var(--muted)}
 #fempty{padding:24px 16px}.kbps.fmt{color:var(--text);border:1px solid #3A3F4A;border-radius:4px;padding:0 5px;font-size:12px;font-weight:600}
 .row{position:absolute;left:0;right:0;height:44px;border-bottom:1px solid var(--line2);cursor:default;user-select:none}
 .row.sel{background:var(--sel)}.row.cursor{box-shadow:inset 2px 0 0 var(--text)}
@@ -500,7 +504,7 @@ function drawGenres() {
     || '<div class="help" style="padding:8px">No genre matches</div>';
   const h = $('#gdrop .hl'); if (h) h.scrollIntoView({block:'nearest'});
 }
-function toggleGenre(n) { genreF.has(n) ? genreF.delete(n) : genreF.add(n); fillGenres(); refilter(); drawGenres(); saveFilters(); }
+function toggleGenre(n) { genreF.has(n) ? genreF.delete(n) : genreF.add(n); fPaused = false; fillGenres(); refilter(); drawGenres(); saveFilters(); }
 const openGenres = () => { $('#gdrop').hidden = false; $('#gsearch').setAttribute('aria-expanded', 'true'); gHl = 0; drawGenres(); };
 const closeGenres = () => { $('#gdrop').hidden = true; $('#gsearch').setAttribute('aria-expanded', 'false'); $('#gsearch').value = ''; };
 $('#gsearch').addEventListener('focus', openGenres);
@@ -532,7 +536,7 @@ function drawFilters() {
   h += `<div class="frow" style="margin-top:8px"><button class="stog" id="kmix" ${pk ? '' : 'disabled'} title="${pk ? 'Same key, ±1, and the A/B swap of ' + pk : 'Play a track with a key first'}">Mixes with playing track${pk ? ' (' + pk + ')' : ''}</button><span style="flex:1"></span><button class="stog" id="fclear">Clear</button></div>`;
   $('#fdrop').innerHTML = h;
 }
-const applyFilters = () => { paintFilterBtn(); refilter(); drawFilters(); saveFilters(); };
+const applyFilters = (keepPause) => { if (!keepPause) fPaused = false; paintFilterBtn(); refilter(); drawFilters(); saveFilters(); };   // changing a filter turns this view's filters back on
 
 // ---------------------------------------------------------------- column filters (right-click a column header)
 // They stay on as you move between playlists and views, and are saved, so they're still on next time you open the app.
@@ -574,14 +578,14 @@ function paintChips() {
   el.hidden = !a.length;
   const aside = asideHere(), AS = {Stars:'stars', Added:'added', Playlists:'pl'};
   el.classList.toggle('paused', fPaused);
-  el.innerHTML = `<button class="stog" id="fpause" aria-pressed="${!fPaused}" title="${fPaused ? 'Turn these filters back on' : 'Turn these filters off for now (they come back with one click)'}">${fPaused ? 'Filters off' : 'Filters on'}</button>`
+  el.innerHTML = `<button class="fsw${fPaused ? '' : ' on'}" id="fpause" role="switch" aria-checked="${!fPaused}" title="${fPaused ? 'Click to turn these filters back on' : 'Click to turn these filters off for now'}"><span class="knob"></span>Filters ${fPaused ? 'off' : 'on'}</button>${fPaused ? '<span class="foff">Filters are off · showing everything</span>' : ''}`
     + a.map(([k, v], i) => { const off = aside.has(AS[k]); return `<span class="chip${k === 'File' && colF.kbps === 'lt320' ? ' warn' : ''}${off ? ' aside' : ''}"${off ? ' title="Not used in this view. It comes back when you leave."' : ''}><b>${esc(k)}</b> ${esc(v)}${off ? ' <i>· not used here</i>' : ''}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`; }).join('')
     + (a.length > 1 ? '<button class="golink" id="chipsclear">Clear all</button>' : '');
   const on = fPaused ? {} : {title:!!colF.title, genre:genreF.size > 0, bpm:!!(bpmF.min || bpmF.max), key:keyF.size > 0, stars:colF.stars.length > 0, added:!!colF.added, pl:!!colF.pl, comment:!!(colF.comment || colF.cmtEmpty)};
   document.querySelectorAll('.cols [data-col]').forEach((b) => b.classList.toggle('filt', !!on[b.dataset.col]));
 }
 $('#chips').addEventListener('click', (e) => {
-  if (e.target.closest('#fpause')) { fPaused = !fPaused; applyFilters(); return; }
+  if (e.target.closest('#fpause')) { fPaused = !fPaused; applyFilters(true); return; }
   const b = e.target.closest('[data-chip]'), all = e.target.closest('#chipsclear');
   if (!b && !all) return;
   const a = activeFilters();
@@ -822,7 +826,7 @@ $('#fdrop').addEventListener('click', (e) => {
   else if (b.id === 'fclear') { keyF = new Set(); bpmF = {min:null, max:null}; colF.kbps = ''; }
   applyFilters();
 });
-$('#fdrop').addEventListener('change', (e) => { if (e.target.id === 'bmin' || e.target.id === 'bmax') { bpmF = {min:+$('#bmin').value || null, max:+$('#bmax').value || null}; paintFilterBtn(); refilter(); saveFilters(); } });
+$('#fdrop').addEventListener('change', (e) => { if (e.target.id === 'bmin' || e.target.id === 'bmax') { bpmF = {min:+$('#bmin').value || null, max:+$('#bmax').value || null}; fPaused = false; paintFilterBtn(); refilter(); saveFilters(); } });
 $('#fdrop').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { $('#fdrop').hidden = true; e.target.blur(); } });
 document.addEventListener('mousedown', (e) => { if (!$('#fdrop').hidden && !e.target.closest('.ffilt')) { $('#fdrop').hidden = true; $('#fbtn').setAttribute('aria-expanded', 'false'); } });
 let stickyFor = '';
@@ -1414,7 +1418,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.code === 'BracketRight') { e.preventDefault(); e.stopPropagation(); histFwd(); }
 }, true);
 document.addEventListener('mouseup', (e) => { if (e.button === 3) { e.preventDefault(); histBack(); } else if (e.button === 4) { e.preventDefault(); histFwd(); } });
-$('#scroll').addEventListener('click', (e) => { if (e.target.id === 'fshow') { fPaused = true; applyFilters(); } });
+$('#scroll').addEventListener('click', (e) => { if (e.target.id === 'fshow') { fPaused = true; applyFilters(true); } });
 // duplicate box: open another copy, then come back to where you were (a Back step)
 function goTrack(id) {
   cursor = id; selected = new Set([id]); anchor = id;
