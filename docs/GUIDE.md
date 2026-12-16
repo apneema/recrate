@@ -105,6 +105,7 @@ rekordbox's comment field, kept tidy as a list of words, plus an optional free-t
 - **C** adds any word: type it, Enter. If it already exists in any capitalisation, your existing spelling is used, so words don't get duplicated. ↑↓ picks one of your words instead.
 - **Note**: free text after the words. Click **+ note** to add one (it stays open once the track has a note). Give it a key in Settings if you want one.
 - **Clean up words** (sidebar) finds words that look like the same thing (*Vocal* / *Vocals*, *Hard Techno* / *hardtechno*, typos), lets you pick the spelling to keep and merges it on every track. Likely typos start unticked so you check them first. It also lists every word with **Rename** and **Remove** (on every track). Pending until Sync; ⌘Z undoes.
+- **Clean up genres** (sidebar) does the same for genres: groups that are the same genre written differently (capitals, dashes, slashes, & / and, word order, typos), plus every genre with a count where you can tick several and merge them into one, rename, or remove.
 - Settings → **Comment words** controls which rows show and which words are never suggested (e.g. `320kbps`). Words that are exactly a genre name are kept out of Top and Genre.
 
 ---

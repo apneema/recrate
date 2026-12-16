@@ -667,7 +667,7 @@ $('.np').addEventListener('dblclick', () => {
   if (i >= 0) { const y = i * ROW_H; if (y < sc.scrollTop || y + ROW_H > sc.scrollTop + sc.clientHeight) sc.scrollTop = Math.max(0, y - sc.clientHeight / 3); }
   renderRows(); renderPanel();
 });
-$('#nav').addEventListener('click', (e) => { if (e.target.closest('#wordclean')) { e.stopPropagation(); openWordCleanup(); } }, true);
+$('#nav').addEventListener('click', (e) => { if (e.target.closest('#wordclean')) { e.stopPropagation(); openWordCleanup(); } else if (e.target.closest('#genreclean')) { e.stopPropagation(); openWordCleanup('genres'); } }, true);
 // ---------------------------------------------------------------- clean up words: find near-duplicate comment words, merge them everywhere
 function lev(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -679,6 +679,29 @@ function lev(a, b, max) {
 }
 let WG = null;
 function wordGroups() { return WG || (WG = wordGroupsCalc()); }
+// groups of names that look like the same thing. key(): the comparable form; same key → same, close keys → likely typo
+function similarGroups(list, key) {
+  const stem = (k) => k.length > 4 && k.endsWith('s') ? k.slice(0, -1) : k;
+  const parent = list.map((_, i) => i), find = (i) => parent[i] === i ? i : (parent[i] = find(parent[i])), join = (a, b) => { parent[find(a)] = find(b); };
+  const raw = list.map((w) => key(w.word)), ks = raw.map(stem), why = new Map();
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = ks[i], b = ks[j]; if (!a || !b) continue;
+    let r = null;
+    if (a === b) r = raw[i] === raw[j] ? 'same letters' : 'singular / plural';
+    else if (Math.min(a.length, b.length) >= 5 && lev(a, b, a.length >= 9 ? 2 : 1) <= (a.length >= 9 ? 2 : 1)) r = 'likely typo';
+    if (r) { join(i, j); why.set(find(i), r); }
+  }
+  const groups = new Map();
+  for (let i = 0; i < list.length; i++) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(list[i]); }
+  return [...groups.entries()].filter(([, g]) => g.length > 1).map(([r, g]) => ({words:g.sort((a, b) => b.n - a.n), why:why.get(r) || 'similar'}))
+    .sort((a, b) => b.words.reduce((x, w) => x + w.n, 0) - a.words.reduce((x, w) => x + w.n, 0));
+}
+function allGenresN() { const m = new Map(); for (const t of L.tracks) if (t.genre) m.set(t.genre, (m.get(t.genre) || 0) + 1); return [...m].map(([word, n]) => ({word, n})).sort((a, b) => b.n - a.n || a.word.localeCompare(b.word)); }
+// genres: capitals, spaces, dashes, slashes, "&"/"and" and word order don't matter ("Techno / Dub Techno" = "dub techno/techno")
+const genreKey = (g) => g.toLowerCase().replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter((w) => w && w !== 'and').map((w) => w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w).sort().join('');
+let GG = null;
+function genreGroups() { return GG || (GG = similarGroups(allGenresN(), genreKey)); }
+function replaceGenres(from, to) { const f = new Set(from.map((g) => g.toLowerCase())); return L.tracks.filter((t) => t.genre && f.has(t.genre.toLowerCase()) && t.genre !== to).map((t) => ({id:t.id, field:'genre', value:to})); }
 function wordGroupsCalc() {   // [{words:[{word,n}], why}] : same letters (capitals, spaces, dashes), singular/plural, or a 1–2 letter typo
   const raw = new Map();
   for (const t of L.tracks) for (const tok of parseComment(t.comment).tokens) raw.set(tok, (raw.get(tok) || 0) + 1);   // every spelling, not merged by case
@@ -707,32 +730,37 @@ function replaceWords(from, to) {   // edits that turn every spelling in `from` 
   }
   return e;
 }
-function openWordCleanup() {
+function openWordCleanup(kind = 'words') {
+  const G = kind === 'genres';
+  const A = G ? {title:'Clean up genres', one:'genre', many:'genres', groups:genreGroups, all:allGenresN, replace:replaceGenres,
+                 intro:'Genres that look like the same thing (capitals, dashes, slashes, word order, typos). Pick the one to keep and merge: every track gets the kept genre. Changes are pending until Sync; ⌘Z undoes.'}
+             : {title:'Clean up words', one:'word', many:'words', groups:wordGroups, all:() => allWords().filter((w) => w.n > 0), replace:replaceWords,
+                 intro:'Words in your comments that look like the same thing. Pick the spelling to keep and merge: every track gets the kept spelling. Changes are pending until Sync; ⌘Z undoes.'};
   const m = document.createElement('div'); m.className = 'modal';
-  m.innerHTML = '<div class="dlg" role="dialog" aria-label="Clean up words" style="max-width:860px"></div>'; document.body.appendChild(m);
-  let groups = wordGroups(), keep = new Map(), q = '', wsel = new Map(), wmain = '';   // wsel: words ticked in All words
+  m.innerHTML = `<div class="dlg" role="dialog" aria-label="${A.title}" style="max-width:860px"></div>`; document.body.appendChild(m);
+  let groups = A.groups(), keep = new Map(), q = '', wsel = new Map(), wmain = '';   // wsel: words ticked in All words
   let skip = new Set(groups.map((g, i) => g.why === 'likely typo' ? i : -1).filter((i) => i >= 0));   // typos start unticked: check them first
   const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e) => {
     if (document.querySelectorAll('.modal').length !== 1) return;
     if (e.key === 'Escape') { e.preventDefault(); close(); }
-    else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.code === 'KeyZ' && !(e.target.closest('input,textarea') && e.target.id !== 'wq')) { e.preventDefault(); e.stopPropagation(); undo().then(() => { draw(); renderNav(); }); }   // ⌘Z works in here too
+    else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.code === 'KeyZ' && !(e.target.closest('input,textarea') && e.target.id !== 'wq')) { e.preventDefault(); e.stopPropagation(); undo().then(() => { GG = null; draw(); renderNav(); if (G) fillGenres(); }); }   // ⌘Z works in here too
   };
   document.addEventListener('keydown', key, true);
   const draw = () => {
-    groups = wordGroups();
-    const all = allWords().filter((w) => w.n > 0 && (!q || w.word.toLowerCase().includes(q)));
-    let h = `<div class="hd"><h2>Clean up words</h2><div class="help">Words in your comments that look like the same thing. Pick the spelling to keep and merge: every track gets the kept spelling. Changes are pending until Sync; ⌘Z undoes.</div></div><div class="sec" style="max-height:62vh;overflow:auto">`;
-    h += `<div class="navh" style="padding:0 0 6px">Similar words (${groups.length})</div>`;
+    GG = null; groups = A.groups();
+    const all = A.all().filter((w) => !q || looseHas(w.word, q));
+    let h = `<div class="hd"><h2>${A.title}</h2><div class="help">${A.intro}</div></div><div class="sec" style="max-height:62vh;overflow:auto">`;
+    h += `<div class="navh" style="padding:0 0 6px">Similar ${A.many} (${groups.length})</div>`;
     if (!groups.length) h += '<div class="help">Nothing similar left. 🎉</div>';
     groups.forEach((g, gi) => {
       const k = keep.get(gi) || g.words[0].word, on = !skip.has(gi), total = g.words.reduce((x, w) => x + w.n, 0);
       h += `<div class="wgrp${on ? '' : ' off'}"><label class="wtick"><input type="checkbox" data-gon="${gi}"${on ? ' checked' : ''}></label><div class="wopts">${g.words.map((w) => `<label class="wopt${w.word === k ? ' keep' : ''}"><input type="radio" name="g${gi}" data-g="${gi}" value="${esc(w.word)}"${w.word === k ? ' checked' : ''}> ${esc(w.word)} <span class="gc">${w.n}</span></label>`).join('')}</div><span class="help">${g.why === 'likely typo' ? '<b style="color:var(--warn)">check: likely typo</b>' : esc(g.why)} · ${total} tracks</span><button class="stog" data-merge="${gi}">Merge into “${esc(k)}”</button></div>`;
     });
-    h += `<div class="navh" style="padding:16px 0 6px">All words (${allWords().filter((w) => w.n > 0).length})</div><input id="wq" placeholder="Filter…" value="${esc(q)}" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;margin-bottom:8px">`;
-    h += `${(() => { if (!wsel.size) return '<div class="help" style="margin-bottom:6px">Tick words to merge them into one.</div>';
-      const ws = [...wsel.keys()], cnt = (x) => (allWords().find((w) => w.word === x) || {n:0}).n; if (!wsel.has(wmain)) wmain = ws.slice().sort((a, b) => cnt(b) - cnt(a))[0];
-      return `<div class="wmerge"><span>${ws.length < 2 ? 'Tick at least one more word, then merge them into:' : `Merge ${ws.length} ticked words into:`}</span>${ws.map((x) => `<label class="wopt${x === wmain ? ' keep' : ''}"><input type="radio" name="wmain" data-wmain="${esc(x)}"${x === wmain ? ' checked' : ''}>${esc(x)} <span class="gc">${cnt(x)}</span></label>`).join('')}<span style="flex:1"></span><button class="btn primary" id="wmergego" ${ws.length < 2 ? 'disabled' : ''}>Merge into “${esc(wmain)}”</button><button class="kx" id="wselclear">Clear ticks</button></div>`; })()}
+    h += `<div class="navh" style="padding:16px 0 6px">All ${A.many} (${A.all().length})</div><input id="wq" placeholder="Filter…" value="${esc(q)}" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;margin-bottom:8px">`;
+    h += `${(() => { if (!wsel.size) return `<div class="help" style="margin-bottom:6px">Tick ${A.many} to merge them into one.</div>`;
+      const ws = [...wsel.keys()], cnt = (x) => (A.all().find((w) => w.word === x) || {n:0}).n; if (!wsel.has(wmain)) wmain = ws.slice().sort((a, b) => cnt(b) - cnt(a))[0];
+      return `<div class="wmerge"><span>${ws.length < 2 ? `Tick at least one more ${A.one}, then merge them into:` : `Merge ${ws.length} ticked ${A.many} into:`}</span>${ws.map((x) => `<label class="wopt${x === wmain ? ' keep' : ''}"><input type="radio" name="wmain" data-wmain="${esc(x)}"${x === wmain ? ' checked' : ''}>${esc(x)} <span class="gc">${cnt(x)}</span></label>`).join('')}<span style="flex:1"></span><button class="btn primary" id="wmergego" ${ws.length < 2 ? 'disabled' : ''}>Merge into “${esc(wmain)}”</button><button class="kx" id="wselclear">Clear ticks</button></div>`; })()}
     <div class="wall">${all.slice(0, 400).map((w) => `<div class="wrow"><label class="wck"><input type="checkbox" data-wsel="${esc(w.word)}"${wsel.has(w.word) ? ' checked' : ''} aria-label="Tick ${esc(w.word)}"></label><span>${esc(w.word)}</span><span class="gc">${w.n}</span><button class="kx" data-ren="${esc(w.word)}" title="Rename everywhere">Rename</button><button class="kx" data-del="${esc(w.word)}" title="Remove from every track" style="color:#FF8A80">Remove</button></div>`).join('')}</div></div>`;
     const ticked = groups.filter((_, gi) => !skip.has(gi)).length;
     h += `<div class="ft"><button class="btn" id="wclose">Close</button><span style="flex:1"></span><button class="btn primary" id="wall" ${ticked ? '' : 'disabled'}>Merge ${ticked} ticked group${ticked === 1 ? '' : 's'}</button></div>`;
@@ -743,6 +771,13 @@ function openWordCleanup() {
   };
   const merge = async (gis) => {
     const n = gis.length;
+    if (G) {   // one genre per track: map every merged spelling to its kept one
+      const to = new Map(); for (const gi of gis) { const g = groups[gi], k = keep.get(gi) || g.words[0].word; g.words.forEach((w) => to.set(w.word, k)); }
+      const edits = L.tracks.filter((t) => to.has(t.genre) && to.get(t.genre) !== t.genre).map((t) => ({id:t.id, field:'genre', value:to.get(t.genre)}));
+      if (!edits.length) return toast('Nothing to change');
+      await edit(edits, `Merged ${n} genre group${n === 1 ? '' : 's'} on ${edits.length} track${edits.length === 1 ? '' : 's'} · ⌘Z undoes`);
+      keep = new Map(); GG = null; groups = A.groups(); skip = new Set(groups.map((g, i) => g.why === 'likely typo' ? i : -1).filter((i) => i >= 0)); draw(); renderNav(); fillGenres(); return;
+    }
     // apply groups one after another so a track with two merged words keeps both changes
     let tracks = new Map(L.tracks.map((t) => [t.id, t.comment]));
     for (const gi of gis) { const g = groups[gi], k = keep.get(gi) || g.words[0].word, f = new Set(g.words.map((w) => w.word.toLowerCase()));
@@ -766,16 +801,16 @@ function openWordCleanup() {
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'wclose') return close();
     if (b.id === 'wselclear') { wsel = new Map(); draw(); return; }
-    if (b.id === 'wmergego') { const from = [...wsel.keys()].filter((x) => x !== wmain), e2 = replaceWords(from, wmain);
+    if (b.id === 'wmergego') { const from = [...wsel.keys()].filter((x) => x !== wmain), e2 = A.replace(from, wmain);
       if (e2.length) await edit(e2, `Merged ${from.map((x) => '“' + x + '”').join(', ')} into “${wmain}” on ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`);
-      wsel = new Map(); draw(); renderNav(); return; }
+      wsel = new Map(); GG = null; draw(); renderNav(); if (G) fillGenres(); return; }
     if (b.dataset.merge) return merge([+b.dataset.merge]);
     if (b.id === 'wall') return merge(groups.map((_, gi) => gi).filter((gi) => !skip.has(gi)));
-    if (b.dataset.ren) { const to = await ask(`Rename “${b.dataset.ren}” on every track to:`, {input:true, ok:'Rename'}); if (!to) return;
-      const ex = allWords().find((w) => w.word.toLowerCase() === to.toLowerCase()), name = ex ? ex.word : to.trim();
-      const e2 = replaceWords([b.dataset.ren], name); if (e2.length) await edit(e2, `Renamed “${b.dataset.ren}” → “${name}” on ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`); draw(); renderNav(); }
+    if (b.dataset.ren) { const to = await ask(`Rename “${b.dataset.ren}” on every track to:`, {input:true, ok:'Rename', value:b.dataset.ren}); if (!to) return;
+      const ex = A.all().find((w) => w.word.toLowerCase() === to.toLowerCase()), name = ex ? ex.word : to.trim();
+      const e2 = A.replace([b.dataset.ren], name); if (e2.length) await edit(e2, `Renamed “${b.dataset.ren}” → “${name}” on ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`); GG = null; draw(); renderNav(); if (G) fillGenres(); }
     if (b.dataset.del) { if (!(await ask(`Remove “${b.dataset.del}” from every track that has it?`, {ok:'Remove', danger:true}))) return;
-      const e2 = replaceWords([b.dataset.del], ''); if (e2.length) await edit(e2, `Removed “${b.dataset.del}” from ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`); draw(); renderNav(); }
+      const e2 = A.replace([b.dataset.del], ''); if (e2.length) await edit(e2, `Removed “${b.dataset.del}” from ${e2.length} track${e2.length === 1 ? '' : 's'} · ⌘Z undoes`); GG = null; draw(); renderNav(); if (G) fillGenres(); }
   });
   draw();
 }
@@ -992,6 +1027,7 @@ function renderNav() {
   h += navi('Recently added', 'added', null, count((t) => t.added && Date.parse(t.added.slice(0, 10)) >= Date.now() - (L.settings.recentDays || 30) * 864e5) || '');
   h += navi('Duplicates', 'dupes', null, DUP().groupsN || '');
   h += `<button class="navi" id="wordclean"><span>Clean up words</span><span class="n">${wordGroups().length || ''}</span></button>`;
+  GG = null; h += `<button class="navi" id="genreclean"><span>Clean up genres</span><span class="n">${genreGroups().length || ''}</span></button>`;
   if (MISSING.size) h += navi('Missing files', 'missing', null, MISSING.size.toLocaleString());
   for (const [d, n] of Object.entries((L.files || {}).offline || {})) h += `<div class="help offl">⚠︎ ${esc(d)} isn’t connected · ${n.toLocaleString()} tracks offline</div>`;
   h += sec('mood', 'Mood', L.moods.map((m) => navi(m.mood, 'mood', m.n, count((t) => t.color === m.n), `<span class="sw" style="background:${m.hex}"></span>`)).join(''));
