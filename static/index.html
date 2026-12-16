@@ -262,7 +262,7 @@ button.navh:hover{color:var(--text2)}
   <div class="body">
     <nav id="nav" aria-label="Library"></nav><div id="navshade"></div>
     <main>
-      <div class="toolbar"><span class="hnav"><button id="hback" aria-label="Back" title="Back (⌘[)" disabled>‹</button><button id="hfwd" aria-label="Forward" title="Forward (⌘])" disabled>›</button></span><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><button class="btn" id="findmiss" hidden>Find missing files…</button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">BPM / Key</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
+      <div class="toolbar"><span class="hnav"><button id="hback" aria-label="Back" title="Back (⌘[)" disabled>‹</button><button id="hfwd" aria-label="Forward" title="Forward (⌘])" disabled>›</button></span><h1 id="viewname">Collection</h1><button class="btn" id="dupall" hidden></button><button class="btn" id="findmiss" hidden>Find missing files…</button><div class="ffilt"><button class="fbtn" id="fbtn" aria-expanded="false" aria-controls="fdrop">Filters</button><div id="fdrop" hidden></div></div><div class="gfilt"><input id="gsearch" placeholder="All genres" autocomplete="off" spellcheck="false" aria-label="Filter by genre" role="combobox" aria-expanded="false" aria-controls="gdrop"><button id="gclear" aria-label="Clear genre filter" title="Show all genres">×</button><div id="gdrop" role="listbox" aria-multiselectable="true" hidden></div></div><span class="count" id="count"></span></div>
       <div id="bulk" hidden></div><div id="chips" hidden></div>
       <div class="cols" role="row" title="Click to sort · right-click to filter">
         <span class="ck" id="ckall" role="checkbox" aria-checked="false" aria-label="Select all" title="Select all (⌘A)"></span><span></span>
@@ -525,14 +525,15 @@ function mixesWith(k) { const m = /^(\d+)([AB])$/.exec(k || ''); if (!m) return 
 function paintFilterBtn() {
   const parts = []; if (bpmF.min || bpmF.max) parts.push((bpmF.min || '…') + '–' + (bpmF.max || '…'));
   if (keyF.size) parts.push(keyF.size === 1 ? [...keyF][0] : keyF.size + ' keys');
-  $('#fbtn').textContent = parts.length ? parts.join(' · ') : 'BPM / Key'; $('#fbtn').classList.toggle('on', parts.length > 0);
+  if (colF.kbps) parts.push(KBPS[colF.kbps]);
+  $('#fbtn').textContent = parts.length ? parts.join(' · ') : 'Filters'; $('#fbtn').classList.toggle('on', parts.length > 0);
 }
 function drawFilters() {
   const pt = byId.get(playingId), pb = pt && pt.bpm, pk = pt && camelot(pt.key);
   let h = `<div class="navh" style="padding:0 0 6px">BPM</div><div class="frow"><input id="bmin" type="number" placeholder="min" value="${bpmF.min || ''}"> – <input id="bmax" type="number" placeholder="max" value="${bpmF.max || ''}">`;
   h += `<button class="stog" data-bq="3" ${pb ? '' : 'disabled'} title="${pb ? 'Around ' + pb + ' BPM' : 'Play a track first'}">±3%</button><button class="stog" data-bq="6" ${pb ? '' : 'disabled'}>±6%</button></div>`;
   h += `<div class="navh" style="padding:10px 0 6px">Key</div><div class="kgrid">${CAM.slice().sort((a, b) => (a.slice(-1) > b.slice(-1) ? 1 : a.slice(-1) < b.slice(-1) ? -1 : parseInt(a) - parseInt(b))).map((k) => `<button class="stog" data-k="${k}" aria-pressed="${keyF.has(k)}">${k}</button>`).join('')}</div>`;
-  h += `<div class="navh" style="padding:10px 0 6px">File</div><div class="frow">${Object.entries(KBPS).map(([k, v]) => `<button class="stog" data-kb="${k}" aria-pressed="${colF.kbps === k}">${v}</button>`).join('')}</div>`;
+  h += `<div class="navh" style="padding:10px 0 6px">Quality</div><div class="frow">${Object.entries(KBPS).map(([k, v]) => `<button class="stog" data-kb="${k}" aria-pressed="${colF.kbps === k}">${v}</button>`).join('')}</div>`;
   h += `<div class="frow" style="margin-top:8px"><button class="stog" id="kmix" ${pk ? '' : 'disabled'} title="${pk ? 'Same key, ±1, and the A/B swap of ' + pk : 'Play a track with a key first'}">Mixes with playing track${pk ? ' (' + pk + ')' : ''}</button><span style="flex:1"></span><button class="stog" id="fclear">Clear</button></div>`;
   $('#fdrop').innerHTML = h;
 }
@@ -570,7 +571,7 @@ function activeFilters() {
   if (f.pl) a.push(['Playlists', f.pl === 'none' ? 'in none' : 'in at least one', () => { f.pl = ''; }]);
   if (f.cmtEmpty) a.push(['Comment', 'empty', () => { f.cmtEmpty = false; }]);
   else if (f.comment) a.push(['Comment', '“' + f.comment + '”', () => { f.comment = ''; }]);
-  if (f.kbps) a.push(['File', KBPS[f.kbps], () => { f.kbps = ''; }]);
+  if (f.kbps) a.push(['Quality', KBPS[f.kbps], () => { f.kbps = ''; }]);
   return a;
 }
 function paintChips() {
@@ -579,7 +580,7 @@ function paintChips() {
   const aside = asideHere(), AS = {Stars:'stars', Added:'added', Playlists:'pl'};
   el.classList.toggle('paused', fPaused);
   el.innerHTML = `<button class="fsw${fPaused ? '' : ' on'}" id="fpause" role="switch" aria-checked="${!fPaused}" title="${fPaused ? 'Click to turn these filters back on' : 'Click to turn these filters off for now'}"><span class="knob"></span>Filters ${fPaused ? 'off' : 'on'}</button>${fPaused ? '<span class="foff">Filters are off · showing everything</span>' : ''}`
-    + a.map(([k, v], i) => { const off = aside.has(AS[k]); return `<span class="chip${k === 'File' && colF.kbps === 'lt320' ? ' warn' : ''}${off ? ' aside' : ''}"${off ? ' title="Not used in this view. It comes back when you leave."' : ''}><b>${esc(k)}</b> ${esc(v)}${off ? ' <i>· not used here</i>' : ''}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`; }).join('')
+    + a.map(([k, v], i) => { const off = aside.has(AS[k]); return `<span class="chip${k === 'Quality' && colF.kbps === 'lt320' ? ' warn' : ''}${off ? ' aside' : ''}"${off ? ' title="Not used in this view. It comes back when you leave."' : ''}><b>${esc(k)}</b> ${esc(v)}${off ? ' <i>· not used here</i>' : ''}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`; }).join('')
     + (a.length > 1 ? '<button class="golink" id="chipsclear">Clear all</button>' : '');
   const on = fPaused ? {} : {title:!!colF.title, genre:genreF.size > 0, bpm:!!(bpmF.min || bpmF.max), key:keyF.size > 0, stars:colF.stars.length > 0, added:!!colF.added, pl:!!colF.pl, comment:!!(colF.comment || colF.cmtEmpty)};
   document.querySelectorAll('.cols [data-col]').forEach((b) => b.classList.toggle('filt', !!on[b.dataset.col]));
