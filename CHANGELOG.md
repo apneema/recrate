@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.29.0 (Dec 20, 2026)
 - Genre lookup: each Beatport match also shows its record label (dashed button). Click it to add the label's name to the comment as a word (e.g. “Groove Disorder”); click again to take it out.
 - Genre lookup shows only results that are your track: same artist and same title on Beatport (the matching mix first), same artist on Discogs, up to 3 each. Everything else Beatport or Discogs found is behind “Show N other results”. A mix name that's already in the title isn't repeated.
 
