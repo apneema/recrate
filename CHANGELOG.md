@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
-- **Label**: each Beatport match in the genre lookup has a Label button; click it to set the track's rekordbox Label (written into the MP3's label tag too on Sync). The label shows in the panel after the genre; double-click it to edit by hand.
+- Genre lookup: each Beatport match also shows its record label (dashed button). Click it to add the label's name to the comment as a word (e.g. “Groove Disorder”); click again to take it out.
 - Genre lookup shows only results that are your track: same artist and same title on Beatport (the matching mix first), same artist on Discogs, up to 3 each. Everything else Beatport or Discogs found is behind “Show N other results”. A mix name that's already in the title isn't repeated.
 
 ## 1.28.0 (Dec 20, 2026)
