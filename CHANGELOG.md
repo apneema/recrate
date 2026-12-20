@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- Genre lookup shows only results that are your track: same artist and same title on Beatport (the matching mix first), same artist on Discogs, up to 3 each. Everything else Beatport or Discogs found is behind “Show N other results”. A mix name that's already in the title isn't repeated.
+
 ## 1.28.0 (Dec 20, 2026)
 - **Genre lookup** (🔍 next to the genre, or its shortcut): asks Beatport and Discogs at the same time and shows the top matches from each in the panel: title / mix, artists, label, year, BPM (Beatport) or format and country (Discogs), with a ↗ link to the page. Click any genre or style to set it; the one the track already has is green. Discogs needs your personal token once (discogs.com → Settings → Developers → Generate new token; paste it in the panel). Only runs when you click 🔍; results are kept while the app is open. “Search Google ↗” is still there as a fallback.
 - Clean up words / genres, All list: each entry is one tidy line (long links are cut off with …; hover for the full text and track count), click a word to tick it, and rename ✎ / remove ✕ show on hover instead of crowding every row. Ticked rows are highlighted.

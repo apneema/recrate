@@ -125,7 +125,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .lkr{padding:6px 0;border-top:1px solid var(--line)}.lkt{display:flex;gap:6px;align-items:baseline}.lkn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lkm{line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lkln{color:var(--muted);text-decoration:none}.lkln:hover{color:var(--text)}
 .lkgs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.lkg{height:24px;padding:0 9px;border-radius:12px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);font-size:12px;cursor:pointer}
-.lkg:hover{border-color:var(--text)}.lkg.on{background:#1F3D2A;border-color:#3CCB5A}
+.lkg:hover{border-color:var(--text)}.lkmore{display:block;margin:6px 0 2px;font-size:12px}.lkg.on{background:#1F3D2A;border-color:#3CCB5A}
 .row .t2{display:none}
 .ck{width:14px;height:14px;border:1.5px solid #4A505C;border-radius:4px;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#0E1014;font-size:10px;font-weight:800;line-height:1}
 .ck:hover{border-color:var(--text)}.row.sel .ck,.ck.on{background:var(--text);border-color:var(--text)}.row.sel .ck::after,.ck.on::after{content:"✓"}.ck.part{background:var(--text);border-color:var(--text)}.ck.part::after{content:"–"}
@@ -1380,7 +1380,18 @@ function openGenrePicker(arg) {
 }
 // ---------------------------------------------------------------- 🔍 genre lookup: Beatport and Discogs side by side, click a genre to use it
 const LK = new Map();   // track id -> {loading} | lookup result
-let lkOpen = null;      // the track whose lookup is showing
+let lkOpen = null, lkMore = new Set();   // the track whose lookup is showing; which sources show their other results
+// does a result belong to this track? artist names overlap, and (Beatport) the title matches; the mix decides the order
+const artistsOf = (x) => (x || '').toLowerCase().split(/\s*(?:,|&|\band\b|\bfeat\.?|\bft\.?|\bx\b|\bvs\.?|\/)\s*/).map(loose).filter(Boolean);
+const baseTitle = (x) => loose((x || '').replace(/\s*[(\[][^)\]]*[)\]]/g, ''));
+const mixOf = (x) => { const m = /[(\[]([^)\]]*)[)\]]\s*$/.exec(x || ''); return m ? loose(m[1]) : 'original mix'; };
+function lkMatch(t, x, src) {
+  const mine = artistsOf(t.artist), theirs = artistsOf(src === 'bp' ? x.artists + ', ' + (x.remixers || '') : (x.title.split(' - ')[0] || ''));
+  const artist = mine.some((a) => theirs.some((b) => a === b || (a.length > 3 && (a.includes(b) || b.includes(a)))));
+  if (src !== 'bp') return artist ? 1 : 0;
+  const title = baseTitle(t.title) === baseTitle(x.title);
+  return artist && title ? (mixOf(t.title) === loose(x.mix || 'original mix') ? 2 : 1) : 0;
+}
 async function lookupGenre(force) {
   const t = sel().length === 1 ? sel()[0] : null; if (!t) return;
   lkOpen = t.id;
@@ -1403,7 +1414,7 @@ function lookupHTML(t) {
   const bp = r.beatport || {};
   if (bp.error) h += `<div class="help">${esc(bp.error)}</div>`;
   else if (!(bp.results || []).length) h += '<div class="help">No matches.</div>';
-  else for (const x of bp.results.slice(0, 5)) h += `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}${x.mix ? ' <span style="color:var(--muted)">(' + esc(x.mix) + ')</span>' : ''}</span>${link(x.url)}</div>`
+  else for (const x of lkPick(t, bp.results, 'bp')) h += x.more ? x.more : `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}${x.mix && !x.title.toLowerCase().includes(x.mix.toLowerCase()) ? ' <span style="color:var(--muted)">(' + esc(x.mix) + ')</span>' : ''}</span>${link(x.url)}</div>`
     + `<div class="help lkm">${[x.artists, x.label, x.date.slice(0, 4), x.bpm ? x.bpm + ' BPM' : ''].filter(Boolean).map(esc).join(' · ')}</div>`
     + `<div class="lkgs">${x.genre ? chip(x.genre, 'Beatport') : ''}${x.subgenre ? chip(x.subgenre, 'Beatport') : ''}</div></div>`;
   // Discogs
@@ -1412,7 +1423,7 @@ function lookupHTML(t) {
   if (dc.needs_token) h += `<div class="help">Paste your Discogs token to see Discogs too. Get one at discogs.com → Settings → Developers → <b>Generate new token</b>.</div><div class="frow" style="margin-top:6px"><input id="lktoken" placeholder="Discogs token" style="flex:1;min-width:0;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"><button class="stog" id="lktokensave">Save</button></div><a class="golink" href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Open Discogs developer settings ↗</a>`;
   else if (dc.error) h += `<div class="help">${esc(dc.error)}</div>`;
   else if (!(dc.results || []).length) h += '<div class="help">No matches.</div>';
-  else for (const x of dc.results.slice(0, 5)) h += `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}</span>${link(x.url)}</div>`
+  else for (const x of lkPick(t, dc.results, 'dc')) h += x.more ? x.more : `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}</span>${link(x.url)}</div>`
     + `<div class="help lkm">${[x.label, x.year, x.format, x.country].filter(Boolean).map(esc).join(' · ')}</div>`
     + `<div class="lkgs">${x.styles.map((g) => chip(g, 'Discogs style')).join('')}${x.genres.map((g) => chip(g, 'Discogs genre')).join('')}</div></div>`;
   const q = [t.title.replace(/\s*[(\[](original|extended|radio|club)( mix| edit| version)?[)\]]/ig, '').trim(), t.artist, 'genre'].filter(Boolean).join(' ');
@@ -1421,10 +1432,23 @@ function lookupHTML(t) {
 $('#panel').addEventListener('click', async (e) => {
   const g = e.target.closest('[data-lkgenre]');
   if (g) { const ts = sel(); if (ts.length === 1 && ts[0].genre !== g.dataset.lkgenre) edit([{id:ts[0].id, field:'genre', value:g.dataset.lkgenre}], 'Genre: ' + g.dataset.lkgenre); return; }
+  const mo = e.target.closest('[data-lkmore]'); if (mo) { const k = sel()[0].id + mo.dataset.lkmore; lkMore.has(k) ? lkMore.delete(k) : lkMore.add(k); renderPanel(); return; }
   if (e.target.id === 'lkclose') { lkOpen = null; renderPanel(); }
   else if (e.target.id === 'lkagain') lookupGenre(true);
   else if (e.target.id === 'lktokensave') { const v = $('#lktoken').value.trim(); if (!v) return; const r = await api('/api/settings', {discogsToken:v}); L.settings = r.settings; toast('Discogs token saved'); lookupGenre(true); }
 });
+// best matches first (up to 3); the rest stay behind “Show N other results”
+function lkPick(t, rs, src) {
+  const sc = rs.map((x, i) => ({x, s:lkMatch(t, x, src), i})), good = sc.filter((r) => r.s > 0).sort((a, b) => b.s - a.s || a.i - b.i).map((r) => r.x).slice(0, 3);
+  const rest = rs.filter((x) => !good.includes(x)), open = lkMore.has(t.id + src);
+  const out = [...good];
+  if (!good.length) out.push({more:`<div class="help" style="padding:4px 0">No match for ${esc(t.artist || 'this artist')} – ${esc(t.title)}.</div>`});
+  if (rest.length) {
+    if (open) out.push(...rest.slice(0, 5));
+    out.push({more:`<button class="golink lkmore" data-lkmore="${src}">${open ? 'Hide other results' : `Show ${Math.min(rest.length, 5)} other result${rest.length === 1 ? '' : 's'}`}</button>`});
+  }
+  return out;
+}
 function googleGenre() { return lookupGenre(); }
 function googleGenreWeb() {
   const t = sel().length === 1 ? sel()[0] : null; if (!t) return;
