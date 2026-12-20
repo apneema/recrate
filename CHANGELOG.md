@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- Clean up words / genres, All list: each entry is one tidy line (long links are cut off with …; hover for the full text and track count), click a word to tick it, and rename ✎ / remove ✕ show on hover instead of crowding every row. Ticked rows are highlighted.
+- **Tick all** (everything shown, so filter first to tick a subset) and **Tick websites & links** (links, sites and “Visit … / Download from …” notes) — then **Remove N ticked** clears them from every track in one go.
+- Smarter “likely typo” suggestions: numbers must match and each word must start with the same letter, so Energy 6 / Energy 8, Pumping / Bumping, Afro House / Euro House and Hard House / Warehouse are no longer suggested as the same thing.
 - **Artist column** next to Track: click to sort by artist (then title), right-click to filter (“artist contains”). Track now sorts and filters by title only. In the compact window the artist goes back under the title.
 
 ## 1.27.0 (Dec 16, 2026)

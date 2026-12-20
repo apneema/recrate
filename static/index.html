@@ -84,9 +84,14 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .krow.nokey>span:first-child{color:#FF8A80}.bang{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:#F0443A;color:#fff;font-size:11px;margin-right:6px}
 .wgrp{display:grid;grid-template-columns:24px 1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.wgrp.off{opacity:.45}
 .wopts{display:flex;flex-wrap:wrap;gap:6px}.wopt{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border:1px solid #3A3F4A;border-radius:14px;font-size:13px;cursor:pointer}.wopt.keep{border-color:#3CCB5A;background:#1F3A26;color:#fff}.wopt input{margin:0}
-.wall{columns:250px;column-gap:16px}.wall .wrow{break-inside:avoid}.wmerge{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid #3A3F4A;border-radius:8px;background:var(--panel2);position:sticky;top:-1px;z-index:2;font-size:13px}
+.wall{columns:280px;column-gap:24px}.wall .wrow{break-inside:avoid}
+.wtools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}.wtools label{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}.wmerge{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;margin-bottom:8px;border:1px solid #3A3F4A;border-radius:8px;background:var(--panel2);position:sticky;top:-1px;z-index:2;font-size:13px}
 .wck{display:flex;align-items:center}.wck input{margin:0;cursor:pointer}
-.wrow{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+.wrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px;align-items:center;font-size:13px;padding:2px 4px;margin:0 -4px;border-radius:5px;min-height:26px}
+.wrow:hover,.wrow:focus-within{background:var(--field)}.wrow.on{background:#22304A}
+.wrow .ww{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}.wrow .gc{color:var(--muted);font-variant-numeric:tabular-nums;min-width:18px;text-align:right}
+.wrow .wact{display:flex;gap:2px;opacity:0}.wrow:hover .wact,.wrow:focus-within .wact{opacity:1}
+.wact button{width:24px;height:22px;border:0;border-radius:4px;background:none;color:var(--muted);cursor:pointer;font-size:13px;line-height:1}.wact button:hover{background:#3A3F4A;color:var(--text)}.wact .rm:hover{color:#FF8A80}
 .ffilt{position:relative}.fbtn{height:28px;padding:0 10px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text2);font-size:13px;white-space:nowrap;cursor:pointer}.fbtn.on{border-color:var(--text);color:var(--text)}
 #fdrop{position:absolute;top:32px;left:0;z-index:25;width:340px;max-width:calc(100vw - 24px);background:var(--panel2);border:1px solid #3A3F4A;border-radius:8px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
 .frow{display:flex;gap:6px;align-items:center;color:var(--muted)}.frow input{width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
@@ -692,13 +697,19 @@ function similarGroups(list, key) {
     const a = ks[i], b = ks[j]; if (!a || !b) continue;
     let r = null;
     if (a === b) r = raw[i] === raw[j] ? 'same letters' : 'singular / plural';
-    else if (Math.min(a.length, b.length) >= 5 && lev(a, b, a.length >= 9 ? 2 : 1) <= (a.length >= 9 ? 2 : 1)) r = 'likely typo';
+    else if (Math.min(a.length, b.length) >= 5 && typoOK(list[i].word, list[j].word)) { const lim = Math.min(a.length, b.length) >= 9 ? 2 : 1; if (lev(a, b, lim) <= lim) r = 'likely typo'; }
     if (r) { join(i, j); why.set(find(i), r); }
   }
   const groups = new Map();
   for (let i = 0; i < list.length; i++) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(list[i]); }
   return [...groups.entries()].filter(([, g]) => g.length > 1).map(([r, g]) => ({words:g.sort((a, b) => b.n - a.n), why:why.get(r) || 'similar'}))
     .sort((a, b) => b.words.reduce((x, w) => x + w.n, 0) - a.words.reduce((x, w) => x + w.n, 0));
+}
+// a typo keeps the numbers, the number of words and each word's first letter: "Energy 6"/"Energy 8", "Pumping"/"Bumping", "Afro"/"Euro House" are different things
+function typoOK(x, y) {
+  const tx = x.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean), ty = y.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (x.replace(/\D/g, '') !== y.replace(/\D/g, '') || tx.length !== ty.length) return false;
+  return tx.every((w, k) => w[0] === ty[k][0]);
 }
 function allGenresN() { const m = new Map(); for (const t of L.tracks) if (t.genre) m.set(t.genre, (m.get(t.genre) || 0) + 1); return [...m].map(([word, n]) => ({word, n})).sort((a, b) => b.n - a.n || a.word.localeCompare(b.word)); }
 // genres: capitals, spaces, dashes, slashes, "&"/"and" and word order don't matter ("Techno / Dub Techno" = "dub techno/techno")
@@ -710,20 +721,7 @@ function wordGroupsCalc() {   // [{words:[{word,n}], why}] : same letters (capit
   const raw = new Map();
   for (const t of L.tracks) for (const tok of parseComment(t.comment).tokens) raw.set(tok, (raw.get(tok) || 0) + 1);   // every spelling, not merged by case
   const list = [...raw].map(([word, n]) => ({word, n}));
-  const key = (w) => w.toLowerCase().replace(/[^a-z0-9]+/g, ''), stem = (k) => k.length > 4 && k.endsWith('s') ? k.slice(0, -1) : k;
-  const parent = list.map((_, i) => i), find = (i) => parent[i] === i ? i : (parent[i] = find(parent[i])), join = (a, b) => { parent[find(a)] = find(b); };
-  const ks = list.map((w) => stem(key(w.word))), why = new Map();
-  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    const a = ks[i], b = ks[j]; if (!a || !b) continue;
-    let r = null;
-    if (a === b) r = key(list[i].word) === key(list[j].word) ? 'same letters' : 'singular / plural';
-    else if (Math.min(a.length, b.length) >= 5 && lev(a, b, a.length >= 9 ? 2 : 1) <= (a.length >= 9 ? 2 : 1)) r = 'likely typo';
-    if (r) { join(i, j); why.set(find(i), r); }
-  }
-  const groups = new Map();
-  for (let i = 0; i < list.length; i++) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(list[i]); }
-  return [...groups.entries()].filter(([, g]) => g.length > 1).map(([r, g]) => ({words:g.sort((a, b) => b.n - a.n), why:why.get(r) || 'similar'}))
-    .sort((a, b) => b.words.reduce((x, w) => x + w.n, 0) - a.words.reduce((x, w) => x + w.n, 0));
+  return similarGroups(list, (w) => w.toLowerCase().replace(/[^a-z0-9]+/g, ''));
 }
 function replaceWords(from, to) {   // edits that turn every spelling in `from` into `to` (or remove it when `to` is empty), on every track
   const f = new Set(from.map((w) => w.toLowerCase())), e = [];
@@ -734,6 +732,9 @@ function replaceWords(from, to) {   // edits that turn every spelling in `from` 
   }
   return e;
 }
+// a link, a site or a "Visit … / Download from …" note pasted in by a download site
+const WEB_RE = /(https?:\/\/|www\.|t\.me\/|\b[a-z0-9-]+\.(com|net|org|io|me|co|fm|ru|de|uk|info|biz|xyz|club|top|online|site|store|app|live|cc|tv|us|eu|pl|fr|es|it|nl|br|in)\b)/i;
+const isWeb = (w) => WEB_RE.test(w);
 let cleanSort = (() => { try { return localStorage.getItem('djlib.cleanSort') || 'n'; } catch (_) { return 'n'; } })();   // All words / genres: 'n' most used, 'az'
 function openWordCleanup(kind = 'words') {
   const G = kind === 'genres';
@@ -767,7 +768,10 @@ function openWordCleanup(kind = 'words') {
     h += `${(() => { if (!wsel.size) return `<div class="help" style="margin-bottom:6px">Tick ${A.many} to merge them into one.</div>`;
       const ws = [...wsel.keys()], cnt = (x) => (A.all().find((w) => w.word === x) || {n:0}).n; if (!wsel.has(wmain)) wmain = ws.slice().sort((a, b) => cnt(b) - cnt(a))[0];
       return `<div class="wmerge"><span>${ws.length < 2 ? `1 ticked · tick more to merge, or remove it:` : `Merge ${ws.length} ticked ${A.many} into:`}</span>${ws.map((x) => `<label class="wopt${x === wmain ? ' keep' : ''}"><input type="radio" name="wmain" data-wmain="${esc(x)}"${x === wmain ? ' checked' : ''}>${esc(x)} <span class="gc">${cnt(x)}</span></label>`).join('')}<span style="flex:1"></span><button class="btn primary" id="wmergego" ${ws.length < 2 ? 'disabled' : ''}>Merge into “${esc(wmain)}”</button><button class="btn" id="wselrm" style="color:#FF8A80">Remove ${ws.length} ticked</button><button class="kx" id="wselclear">Clear ticks</button></div>`; })()}
-    <div class="wall">${all.slice(0, 400).map((w) => `<div class="wrow"><label class="wck"><input type="checkbox" data-wsel="${esc(w.word)}"${wsel.has(w.word) ? ' checked' : ''} aria-label="Tick ${esc(w.word)}"></label><span>${esc(w.word)}</span><span class="gc">${w.n}</span><button class="kx" data-ren="${esc(w.word)}" title="Rename everywhere">Rename</button><button class="kx" data-del="${esc(w.word)}" title="Remove from every track" style="color:#FF8A80">Remove</button></div>`).join('')}</div></div>`;
+    ${(() => { const nOn = all.filter((w) => wsel.has(w.word)).length, webs = all.filter((w) => isWeb(w.word));
+      return `<div class="wtools"><label><input type="checkbox" id="wtickall"${all.length && nOn === all.length ? ' checked' : ''}> Tick all ${all.length.toLocaleString()}${q ? ' shown' : ''}</label>`
+        + (webs.length ? `<button class="stog" id="wtickweb" title="Links, sites and “Visit … / Download from …” notes">Tick websites &amp; links (${webs.length})</button>` : '') + `</div>`; })()}
+    <div class="wall">${all.slice(0, 600).map((w) => `<div class="wrow${wsel.has(w.word) ? ' on' : ''}" title="${esc(w.word)} · on ${w.n} track${w.n === 1 ? '' : 's'}"><input type="checkbox" data-wsel="${esc(w.word)}"${wsel.has(w.word) ? ' checked' : ''} aria-label="Tick ${esc(w.word)}" style="margin:0;cursor:pointer"><span class="ww" data-wtick="${esc(w.word)}">${esc(w.word)}</span><span class="gc">${w.n}</span><span class="wact"><button data-ren="${esc(w.word)}" title="Rename everywhere" aria-label="Rename ${esc(w.word)}">✎</button><button class="rm" data-del="${esc(w.word)}" title="Remove from every track" aria-label="Remove ${esc(w.word)}">✕</button></span></div>`).join('')}</div>${all.length > 600 ? `<div class="help">Showing 600 of ${all.length}. Filter to see the rest (Tick all still ticks all ${all.length}).</div>` : ''}</div>`;
     const ticked = groups.filter((_, gi) => !skip.has(gi)).length;
     h += `<div class="ft"><button class="btn" id="wclose">Close</button><span style="flex:1"></span><button class="btn primary" id="wall" ${ticked ? '' : 'disabled'}>Merge ${ticked} ticked group${ticked === 1 ? '' : 's'}</button></div>`;
     const sc0 = m.querySelector('.sec'), top0 = sc0 ? sc0.scrollTop : 0;   // keep your place in the list
@@ -799,14 +803,17 @@ function openWordCleanup(kind = 'words') {
   m.addEventListener('input', (e) => { if (e.target.id === 'wq') { q = e.target.value.trim().toLowerCase(); draw(); } });
   m.addEventListener('change', (e) => {
     if (e.target.dataset.wsel !== undefined) { const w = e.target.dataset.wsel; e.target.checked ? wsel.set(w, 1) : wsel.delete(w); draw(); return; }
+    if (e.target.id === 'wtickall') { const shown = A.all().filter((w) => !q || looseHas(w.word, q)); shown.forEach((w) => e.target.checked ? wsel.set(w.word, 1) : wsel.delete(w.word)); draw(); return; }
     if (e.target.dataset.wmain !== undefined) { wmain = e.target.dataset.wmain; draw(); return; }
     if (e.target.dataset.g) { keep.set(+e.target.dataset.g, e.target.value); draw(); }
     else if (e.target.dataset.gon) { const gi = +e.target.dataset.gon; e.target.checked ? skip.delete(gi) : skip.add(gi); draw(); }
   });
   m.addEventListener('click', async (e) => {
+    const tw = e.target.closest('[data-wtick]'); if (tw) { const w = tw.dataset.wtick; wsel.has(w) ? wsel.delete(w) : wsel.set(w, 1); draw(); return; }   // clicking the word ticks it
     const b = e.target.closest('button'); if (!b) return;
     if (b.id === 'wclose') return close();
     if (b.id === 'wselclear') { wsel = new Map(); draw(); return; }
+    if (b.id === 'wtickweb') { A.all().filter((w) => (!q || looseHas(w.word, q)) && isWeb(w.word)).forEach((w) => wsel.set(w.word, 1)); draw(); return; }
     if (b.id === 'wselrm') { const ws = [...wsel.keys()], e2 = A.replace(ws, ''), n = new Set(e2.map((x) => x.id)).size;
       if (!(await ask(`Remove ${ws.length} ${ws.length === 1 ? A.one : A.many} from every track that has ${ws.length === 1 ? 'it' : 'them'}?`, {ok:'Remove', danger:true, help:`${ws.map((x) => '“' + x + '”').join(', ')} · ${n} track${n === 1 ? '' : 's'}${G ? ' will have no genre' : ''}. Pending until Sync; ⌘Z undoes.`}))) return;
       if (e2.length) await edit(e2, `Removed ${ws.length} ${ws.length === 1 ? A.one : A.many} from ${n} track${n === 1 ? '' : 's'} · ⌘Z undoes`);
