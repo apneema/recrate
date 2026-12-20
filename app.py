@@ -276,6 +276,117 @@ def to_trash(path):
         return f"couldn't move to Trash ({err or e})"
 
 
+# ---------------------------------------------------------------- genre lookup: Beatport + Discogs
+# Only runs when you click 🔍 on a track. Nothing else leaves your Mac.
+_BROWSER_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+_MIX_RE = re.compile(r"\s*[(\[](original|extended|radio|club|main)( mix| edit| version)?[)\]]", re.I)
+
+
+def _ssl_ctx():
+    """python.org's Python on a Mac often has no certificates of its own: use certifi, else macOS's own file."""
+    import ssl
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        pass
+    if os.path.exists("/etc/ssl/cert.pem"):
+        return ssl.create_default_context(cafile="/etc/ssl/cert.pem")
+    return ssl.create_default_context()
+
+
+def _http_get(url, headers, timeout=8):
+    import urllib.request
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout, context=_ssl_ctx()) as r:
+        return r.read().decode("utf-8", "replace")
+
+
+def _find_tracks(node):
+    """The first list of Beatport track objects anywhere in the page's data (its layout moves around)."""
+    stack = [node]
+    while stack:
+        x = stack.pop(0)
+        if isinstance(x, list):
+            if x and isinstance(x[0], dict) and "track_name" in x[0]:
+                return x
+            stack.extend(x)
+        elif isinstance(x, dict):
+            stack.extend(x.values())
+    return []
+
+
+def parse_beatport(page):
+    m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', page, re.S)
+    if not m:
+        raise LookupError("Beatport's page has changed, so its results can't be read")
+    out = []
+    for t in _find_tracks(json.loads(m.group(1)))[:8]:
+        gs = [g.get("genre_name") for g in (t.get("genre") if isinstance(t.get("genre"), list) else [t.get("genre") or {}]) if g and g.get("genre_name")]
+        sub = t.get("sub_genre") if isinstance(t.get("sub_genre"), dict) else ((t.get("sub_genre") or [{}])[0] if isinstance(t.get("sub_genre"), list) else {})
+        out.append({
+            "title": t.get("track_name") or "", "mix": t.get("mix_name") or "",
+            "artists": ", ".join(a.get("artist_name", "") for a in t.get("artists") or []),
+            "remixers": ", ".join(a.get("artist_name", "") for a in t.get("remixers") or []),
+            "genre": gs[0] if gs else "", "subgenre": (sub or {}).get("sub_genre_name") or (sub or {}).get("name") or "",
+            "label": (t.get("label") or {}).get("label_name", ""), "release": (t.get("release") or {}).get("release_name", ""),
+            "bpm": t.get("bpm"), "key": t.get("key_name") or "", "date": (t.get("publish_date") or "")[:10],
+            "url": t.get("url") or (f"https://www.beatport.com/track/-/{t.get('track_id')}" if t.get("track_id") else ""),
+        })
+    return out
+
+
+def beatport_search(title, artist):
+    import urllib.parse
+    q = " ".join(x for x in (artist, _MIX_RE.sub("", title).strip()) if x)
+    page = _http_get("https://www.beatport.com/search?q=" + urllib.parse.quote(q),
+                     {"User-Agent": _BROWSER_UA, "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9"})
+    return parse_beatport(page)
+
+
+def parse_discogs(data):
+    out = []
+    for r in (data.get("results") or [])[:8]:
+        out.append({"title": r.get("title", ""), "year": str(r.get("year") or ""), "label": (r.get("label") or [""])[0],
+                    "genres": r.get("genre") or [], "styles": r.get("style") or [], "format": ", ".join(dict.fromkeys(r.get("format") or [])),
+                    "country": r.get("country") or "", "url": "https://www.discogs.com" + r["uri"] if r.get("uri") else ""})
+    return out
+
+
+def discogs_search(title, artist, token):
+    import urllib.parse
+    import urllib.error
+    t = _MIX_RE.sub("", title).strip()
+    h = {"User-Agent": f"DJLibrary/{VERSION} +https://github.com/apneema/djlib", "Authorization": f"Discogs token={token}"}
+    base = "https://api.discogs.com/database/search?"
+    try:   # by track name first, then a plain search
+        res = parse_discogs(json.loads(_http_get(base + urllib.parse.urlencode({"type": "release", "artist": artist, "track": t, "per_page": 8}), h)))
+        if not res:
+            res = parse_discogs(json.loads(_http_get(base + urllib.parse.urlencode({"type": "release", "q": f"{artist} {t}", "per_page": 8}), h)))
+        return res
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            raise LookupError("Discogs didn't accept your token. Make a new one and paste it again.")
+        raise
+
+
+def lookup_genre(title, artist, token):
+    """Both sites at once; each side reports its own results or its own problem."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def run(fn, *a):
+        try:
+            return {"results": fn(*a)}
+        except LookupError as e:
+            return {"error": str(e)}
+        except Exception as e:   # offline, timed out, blocked…
+            return {"error": f"Couldn't reach it ({type(e).__name__}: {str(e)[:120]})"}
+    with ThreadPoolExecutor(2) as ex:
+        bp = ex.submit(run, beatport_search, title, artist)
+        dc = ex.submit(run, discogs_search, title, artist, token) if token else None
+        return {"beatport": bp.result(), "discogs": dc.result() if dc else {"needs_token": True}}
+
+
 def deleted_ids(pl_ops, new_playlists, new_parent, base=()):
     """Every playlist id a pending delete takes away, children of deleted folders included."""
     parent = {p["id"]: p["parent"] for p in base}
@@ -1052,6 +1163,14 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/sync/preview":
                 with S.lock:
                     self._json(S.preview())
+            elif u.path.startswith("/api/lookup/"):   # 🔍: Beatport + Discogs for one track (outside the lock: it waits on the internet)
+                with S.lock:
+                    v = S.view(unquote(u.path[12:])) if unquote(u.path[12:]) in S.tracks else None
+                    token = S.settings.get("discogsToken", "")
+                if not v:
+                    self._json({"error": "unknown track"})
+                else:
+                    self._json(dict(lookup_genre(v["title"], v["artist"], token), query=f'{v["artist"]} {_MIX_RE.sub("", v["title"]).strip()}'))
             elif u.path.startswith("/api/wave/"):
                 t = S.tracks.get(unquote(u.path[10:]))
                 if not t:
@@ -1127,6 +1246,8 @@ class Handler(BaseHTTPRequestHandler):
                         S.settings["dupeCall"] = {k: v for k, v in b["dupeCall"].items() if v in ("same", "different")}   # your call on "different version"
                     if "filters" in b and isinstance(b["filters"], dict) and len(json.dumps(b["filters"])) < 20000:
                         S.settings["filters"] = b["filters"]   # column filters: stay on across views and restarts
+                    if "discogsToken" in b:
+                        S.settings["discogsToken"] = re.sub(r"[^A-Za-z0-9]", "", str(b["discogsToken"] or ""))[:80]
                     if "collapsed" in b:
                         S.settings["collapsed"] = [str(x) for x in b["collapsed"]][:200]
                     S._save("settings.json", S.settings)

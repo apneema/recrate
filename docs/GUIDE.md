@@ -73,7 +73,7 @@ Select one track, or several to tag them all at once (the panel says *"Tagging 5
 - **Title, artist**: double-click to edit. Enter saves, Esc cancels.
 - **Genre**: double-click it, or press **G**. You pick from the genres you already use (most used first, type to narrow). **+ New genre** appears only if what you typed doesn't exist. With several tracks selected it sets the genre on all of them.
 - **File**: after the BPM you'll see an MP3's bitrate (amber when it's under 320 kbps), or the format (WAV, FLAC, AIFF, M4A…) when it isn't an MP3.
-- **🔍** (bottom right of the info) Googles *"title artist genre"* to see how the track is usually classified.
+- **🔍** next to the genre looks it up on **Beatport** and **Discogs** at once and lists the top matches from each, right in the panel. Click a genre or style to use it. Discogs needs your token once (discogs.com → Settings → Developers → Generate new token, paste it into the panel). This is the only thing in the app that goes online, and only when you click it.
 
 ### Mood (keys 1–8, 0 clears)
 Sets rekordbox's track colour. Hover a mood to read what it's for.

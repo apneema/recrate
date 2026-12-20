@@ -119,6 +119,13 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
 .kbps.low{color:#E0B341}
+.lk{border:1px solid #3A3F4A;border-radius:8px;padding:10px;background:var(--panel2);font-size:13px}
+.lkhd{display:flex;align-items:center;gap:8px;margin-bottom:4px}.lkhd .help{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.lksrc{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:10px 0 4px}
+.lkr{padding:6px 0;border-top:1px solid var(--line)}.lkt{display:flex;gap:6px;align-items:baseline}.lkn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lkm{line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lkln{color:var(--muted);text-decoration:none}.lkln:hover{color:var(--text)}
+.lkgs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.lkg{height:24px;padding:0 9px;border-radius:12px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);font-size:12px;cursor:pointer}
+.lkg:hover{border-color:var(--text)}.lkg.on{background:#1F3D2A;border-color:#3CCB5A}
 .row .t2{display:none}
 .ck{width:14px;height:14px;border:1.5px solid #4A505C;border-radius:4px;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#0E1014;font-size:10px;font-weight:800;line-height:1}
 .ck:hover{border-color:var(--text)}.row.sel .ck,.ck.on{background:var(--text);border-color:var(--text)}.row.sel .ck::after,.ck.on::after{content:"✓"}.ck.part{background:var(--text);border-color:var(--text)}.ck.part::after{content:"–"}
@@ -1264,8 +1271,9 @@ function renderPanel() {
   const meta = (f, v, empty) => `<span class="meta${v ? '' : ' none'}" data-meta="${f}" title="Double-click to edit">${esc(v || empty)}</span>`;
   h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}${(() => { const f = fmtOf(one); if (f && f !== 'MP3') return ` · <span class="kbps fmt" title="Not an MP3">${esc(f)}</span>`; return one.bitrate ? ` · <span class="kbps${one.bitrate < 320 ? ' low' : ''}" title="${one.bitrate < 320 ? 'MP3 under 320 kbps' : 'MP3'}">${one.bitrate} kbps</span>` : ''; })()}</div>`
            : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${(() => { const gs = new Set(ts.map((x) => x.genre || '')); return gs.size === 1 ? meta('genre', [...gs][0], 'No genre') : meta('genre', 'Genre: ' + gs.size + ' different', ''); })()}</div>`;
-  if (one) h += `<button class="gglbtn" id="googlegenre" title="Google this track's genre" aria-label="Google this track's genre"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>`;
+  if (one) h += `<button class="gglbtn" id="googlegenre" title="Look up the genre on Beatport and Discogs" aria-label="Look up the genre on Beatport and Discogs"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>`;
   h += '</div>';
+  if (one && lkOpen === one.id) h += lookupHTML(one);
   h += `<div><div class="lab"><b>Mood</b><span>1–8 · 0 clears</span></div><div class="moods">`;
   L.moods.forEach((m) => { const s = state(ts, (t) => t.color === m.n);
     h += `<button class="mood ${s}" style="background:${m.hex}" data-mood="${m.n}" title="${esc(m.mood + ' (' + m.color + '): ' + m.desc)}" aria-pressed="${s === 'on'}"><span class="k">${esc(keyLabel('mood' + m.n))}</span><span class="m">${esc(m.mood)}</span></button>`; });
@@ -1370,7 +1378,55 @@ function openGenrePicker(arg) {
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
   draw(); $('#gq').focus();
 }
-function googleGenre() {
+// ---------------------------------------------------------------- 🔍 genre lookup: Beatport and Discogs side by side, click a genre to use it
+const LK = new Map();   // track id -> {loading} | lookup result
+let lkOpen = null;      // the track whose lookup is showing
+async function lookupGenre(force) {
+  const t = sel().length === 1 ? sel()[0] : null; if (!t) return;
+  lkOpen = t.id;
+  if (!LK.has(t.id) || force) {
+    LK.set(t.id, {loading:true}); renderPanel();
+    try { LK.set(t.id, await api('/api/lookup/' + encodeURIComponent(t.id))); }
+    catch (e) { LK.set(t.id, {error:e.message}); }
+  }
+  if (cursor === t.id) renderPanel();
+}
+function lookupHTML(t) {
+  const r = LK.get(t.id); if (!r) return '';
+  let h = `<div class="lk"><div class="lkhd"><b>Genre lookup</b>${r.query ? `<span class="help">“${esc(r.query)}”</span>` : ''}<span style="flex:1"></span><button class="kx" id="lkagain" title="Search again">↻</button><button class="kx" id="lkclose" aria-label="Close lookup">✕</button></div>`;
+  if (r.loading) return h + '<div class="help">Asking Beatport and Discogs…</div></div>';
+  if (r.error) return h + `<div class="help">${esc(r.error)}</div></div>`;
+  const chip = (g, src) => `<button class="lkg${g === t.genre ? ' on' : ''}" data-lkgenre="${esc(g)}" title="Set the genre to “${esc(g)}” (from ${src})">${esc(g)}</button>`;
+  const link = (u) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="lkln" title="Open the page">↗</a>` : '';
+  // Beatport
+  h += '<div class="lksrc">Beatport</div>';
+  const bp = r.beatport || {};
+  if (bp.error) h += `<div class="help">${esc(bp.error)}</div>`;
+  else if (!(bp.results || []).length) h += '<div class="help">No matches.</div>';
+  else for (const x of bp.results.slice(0, 5)) h += `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}${x.mix ? ' <span style="color:var(--muted)">(' + esc(x.mix) + ')</span>' : ''}</span>${link(x.url)}</div>`
+    + `<div class="help lkm">${[x.artists, x.label, x.date.slice(0, 4), x.bpm ? x.bpm + ' BPM' : ''].filter(Boolean).map(esc).join(' · ')}</div>`
+    + `<div class="lkgs">${x.genre ? chip(x.genre, 'Beatport') : ''}${x.subgenre ? chip(x.subgenre, 'Beatport') : ''}</div></div>`;
+  // Discogs
+  h += '<div class="lksrc">Discogs</div>';
+  const dc = r.discogs || {};
+  if (dc.needs_token) h += `<div class="help">Paste your Discogs token to see Discogs too. Get one at discogs.com → Settings → Developers → <b>Generate new token</b>.</div><div class="frow" style="margin-top:6px"><input id="lktoken" placeholder="Discogs token" style="flex:1;min-width:0;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"><button class="stog" id="lktokensave">Save</button></div><a class="golink" href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Open Discogs developer settings ↗</a>`;
+  else if (dc.error) h += `<div class="help">${esc(dc.error)}</div>`;
+  else if (!(dc.results || []).length) h += '<div class="help">No matches.</div>';
+  else for (const x of dc.results.slice(0, 5)) h += `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}</span>${link(x.url)}</div>`
+    + `<div class="help lkm">${[x.label, x.year, x.format, x.country].filter(Boolean).map(esc).join(' · ')}</div>`
+    + `<div class="lkgs">${x.styles.map((g) => chip(g, 'Discogs style')).join('')}${x.genres.map((g) => chip(g, 'Discogs genre')).join('')}</div></div>`;
+  const q = [t.title.replace(/\s*[(\[](original|extended|radio|club)( mix| edit| version)?[)\]]/ig, '').trim(), t.artist, 'genre'].filter(Boolean).join(' ');
+  return h + `<div class="help" style="margin-top:8px">Click a genre to use it · <a class="golink" href="https://www.google.com/search?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">Search Google ↗</a></div></div>`;
+}
+$('#panel').addEventListener('click', async (e) => {
+  const g = e.target.closest('[data-lkgenre]');
+  if (g) { const ts = sel(); if (ts.length === 1 && ts[0].genre !== g.dataset.lkgenre) edit([{id:ts[0].id, field:'genre', value:g.dataset.lkgenre}], 'Genre: ' + g.dataset.lkgenre); return; }
+  if (e.target.id === 'lkclose') { lkOpen = null; renderPanel(); }
+  else if (e.target.id === 'lkagain') lookupGenre(true);
+  else if (e.target.id === 'lktokensave') { const v = $('#lktoken').value.trim(); if (!v) return; const r = await api('/api/settings', {discogsToken:v}); L.settings = r.settings; toast('Discogs token saved'); lookupGenre(true); }
+});
+function googleGenre() { return lookupGenre(); }
+function googleGenreWeb() {
   const t = sel().length === 1 ? sel()[0] : null; if (!t) return;
   const title = t.title.replace(/\s*[(\[](original|extended|radio|club)( mix| edit| version)?[)\]]/ig, '').trim();
   window.open('https://www.google.com/search?q=' + encodeURIComponent([title, t.artist, 'genre'].filter(Boolean).join(' ')), '_blank');
@@ -2069,7 +2125,7 @@ act('stars0', 'Mood & stars', 'Clear stars', ['Shift+0'], () => setStars(0));
 act('removefromview', 'Playlists', 'Remove selected from the playlist you’re viewing', ['⌫', 'Delete'], removeFromView);
 act('picker', 'Playlists', 'Any playlist (search / create)', ['P'], openPicker);
 act('genre', 'Tagging', 'Change genre', ['G'], () => { if (sel().length) openGenrePicker(sel()); else toast('Select a track first'); });
-act('googlegenre', 'Tagging', 'Google the genre', [], googleGenre);
+act('googlegenre', 'Tagging', 'Look up the genre (Beatport + Discogs)', [], googleGenre);
 act('addword', 'Tagging', 'Add a comment word', ['C'], openAddWord);
 act('note', 'Tagging', 'Comment note', [], () => { if (!$('#note') && sel().length === 1) { noteOpen = sel()[0].id; renderPanel(); } const n = $('#note'); if (n) n.focus(); });
 

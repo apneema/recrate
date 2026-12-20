@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- **Genre lookup** (🔍 next to the genre, or its shortcut): asks Beatport and Discogs at the same time and shows the top matches from each in the panel: title / mix, artists, label, year, BPM (Beatport) or format and country (Discogs), with a ↗ link to the page. Click any genre or style to set it; the one the track already has is green. Discogs needs your personal token once (discogs.com → Settings → Developers → Generate new token; paste it in the panel). Only runs when you click 🔍; results are kept while the app is open. “Search Google ↗” is still there as a fallback.
 - Clean up words / genres, All list: each entry is one tidy line (long links are cut off with …; hover for the full text and track count), click a word to tick it, and rename ✎ / remove ✕ show on hover instead of crowding every row. Ticked rows are highlighted.
 - **Tick all** (everything shown, so filter first to tick a subset) and **Tick websites & links** (links, sites and “Visit … / Download from …” notes) — then **Remove N ticked** clears them from every track in one go.
 - Smarter “likely typo” suggestions: numbers must match and each word must start with the same letter, so Energy 6 / Energy 8, Pumping / Bumping, Afro House / Euro House and Hard House / Warehouse are no longer suggested as the same thing.
