@@ -1392,13 +1392,33 @@ function lkMatch(t, x, src) {
   const title = baseTitle(t.title) === baseTitle(x.title);
   return artist && title ? (mixOf(t.title) === loose(x.mix || 'original mix') ? 2 : 1) : 0;
 }
+// In DJ Library's own Mac window, Beatport is looked up by a hidden browser tab (gets past Beatport's bot check);
+// elsewhere (the Chrome fallback) the app asks Beatport directly.
+const nativeBP = () => !!(window.__djlibNative && window.__djlibNative.beatport && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.djlib);
+const bpWait = new Map(); let bpSeq = 0;
+window.__bpResult = (r) => { const f = bpWait.get(r.id); if (f) { bpWait.delete(r.id); f(r); } };
+function windowBeatport(q) {
+  return new Promise((done) => {
+    const id = 'bp' + (++bpSeq); bpWait.set(id, done);
+    window.webkit.messageHandlers.djlib.postMessage({bp:q, id});
+    setTimeout(() => { if (bpWait.has(id)) { bpWait.delete(id); done({error:'Beatport took too long to answer'}); } }, 30000);
+  });
+}
+const lkQuery = (t) => [t.artist, t.title.replace(/\s*[(\[](original|extended|radio|club|main)( mix| edit| version)?[)\]]/ig, '').trim()].filter(Boolean).join(' ');
 async function lookupGenre(force) {
   const t = sel().length === 1 ? sel()[0] : null; if (!t) return;
   lkOpen = t.id;
   if (!LK.has(t.id) || force) {
     LK.set(t.id, {loading:true}); renderPanel();
-    try { LK.set(t.id, await api('/api/lookup/' + encodeURIComponent(t.id))); }
-    catch (e) { LK.set(t.id, {error:e.message}); }
+    try {
+      if (nativeBP()) {
+        const [srv, w] = await Promise.all([api('/api/lookup/' + encodeURIComponent(t.id) + '?beatport=0'), windowBeatport(lkQuery(t))]);
+        let beatport;
+        if (w.data) { try { beatport = await api('/api/beatport/parse', {data:w.data}); } catch (e) { beatport = {error:e.message}; } }
+        else beatport = w.error === 'verify' ? {verify:true} : {error:w.error || 'No answer from Beatport'};
+        LK.set(t.id, {...srv, beatport});
+      } else LK.set(t.id, await api('/api/lookup/' + encodeURIComponent(t.id)));
+    } catch (e) { LK.set(t.id, {error:e.message}); }
   }
   if (cursor === t.id) renderPanel();
 }
@@ -1410,9 +1430,11 @@ function lookupHTML(t) {
   const chip = (g, src) => `<button class="lkg${g === t.genre ? ' on' : ''}" data-lkgenre="${esc(g)}" title="Set the genre to “${esc(g)}” (from ${src})">${esc(g)}</button>`;
   const link = (u) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="lkln" title="Open the page">↗</a>` : '';
   // Beatport
-  h += '<div class="lksrc">Beatport</div>';
+  const bpq = 'https://www.beatport.com/search?q=' + encodeURIComponent(lkQuery(t));
+  h += `<div class="lksrc">Beatport <a class="lkln" href="${esc(bpq)}" target="_blank" rel="noopener" title="Open this search on beatport.com">↗</a></div>`;
   const bp = r.beatport || {};
-  if (bp.error) h += `<div class="help">${esc(bp.error)}</div>`;
+  if (bp.verify) h += `<div class="help">Beatport wants a quick check that you're human. <button class="golink" id="lkverify">Open Beatport</button>, tick the box, close that window, then ↻.</div>`;
+  else if (bp.error) h += `<div class="help">${esc(bp.error)}${/403/.test(bp.error) ? ` · Beatport is blocking the app's lookups for now. <a class="golink" href="${esc(bpq)}" target="_blank" rel="noopener">Search on Beatport ↗</a>` : ''}</div>`;
   else if (!(bp.results || []).length) h += '<div class="help">No matches.</div>';
   else for (const x of lkPick(t, bp.results, 'bp')) h += x.more ? x.more : `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}${x.mix && !x.title.toLowerCase().includes(x.mix.toLowerCase()) ? ' <span style="color:var(--muted)">(' + esc(x.mix) + ')</span>' : ''}</span>${link(x.url)}</div>`
     + `<div class="help lkm">${[x.artists, x.label, x.date.slice(0, 4), x.bpm ? x.bpm + ' BPM' : ''].filter(Boolean).map(esc).join(' · ')}</div>`
@@ -1437,6 +1459,7 @@ $('#panel').addEventListener('click', async (e) => {
   const mo = e.target.closest('[data-lkmore]'); if (mo) { const k = sel()[0].id + mo.dataset.lkmore; lkMore.has(k) ? lkMore.delete(k) : lkMore.add(k); renderPanel(); return; }
   if (e.target.id === 'lkclose') { lkOpen = null; renderPanel(); }
   else if (e.target.id === 'lkagain') lookupGenre(true);
+  else if (e.target.id === 'lkverify' && nativeBP()) window.webkit.messageHandlers.djlib.postMessage({bpShow:1});
   else if (e.target.id === 'lktokensave') { const v = $('#lktoken').value.trim(); if (!v) return; const r = await api('/api/settings', {discogsToken:v}); L.settings = r.settings; toast('Discogs token saved'); lookupGenre(true); }
 });
 // best matches first (up to 3); the rest stay behind “Show N other results”

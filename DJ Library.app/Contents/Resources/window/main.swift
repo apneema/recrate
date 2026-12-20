@@ -5,17 +5,128 @@ import WebKit
 
 let appURL = URL(string: ProcessInfo.processInfo.environment["DJLIB_URL"] ?? "http://127.0.0.1:8765")!
 
+// Beatport lookups (🔍): a hidden tab running the same engine as Safari, so Beatport's bot check sees a
+// normal visit. It opens beatport.com/search, reads the results data built into the page, and hands it
+// to DJ Library's page. One lookup at a time; only when you click 🔍.
+final class BeatportTab: NSObject, WKNavigationDelegate {
+    let web: WKWebView
+    let window: NSWindow
+    var queue: [(id: String, query: String)] = []
+    var current: (id: String, query: String)? = nil
+    var polls = 0
+    var token = 0
+    let finish: (String, [String: Any]) -> Void
+
+    init(finish: @escaping (String, [String: Any]) -> Void) {
+        self.finish = finish
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = WKWebsiteDataStore.default()   // keeps Beatport's "you're fine" cookie between lookups
+        web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1100, height: 800), configuration: config)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1100, height: 800),
+                          styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        super.init()
+        web.navigationDelegate = self
+        window.title = "Beatport check: tick the box, then close this window"
+        window.isReleasedWhenClosed = false
+        window.contentView = web
+        window.center()
+    }
+
+    func lookup(id: String, query: String) {
+        queue.append((id: id, query: query))
+        if current == nil { next() }
+    }
+
+    func next() {
+        guard !queue.isEmpty else { current = nil; return }
+        let job = queue.removeFirst()
+        current = job
+        polls = 0
+        token += 1
+        let mine = token
+        var comps = URLComponents(string: "https://www.beatport.com/search")!
+        comps.queryItems = [URLQueryItem(name: "q", value: job.query)]
+        web.load(URLRequest(url: comps.url!))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { [weak self] in
+            guard let self = self, self.token == mine, self.current != nil else { return }
+            self.done(["error": "Beatport took too long to answer"])
+        }
+    }
+
+    func done(_ result: [String: Any]) {
+        guard let job = current else { return }
+        current = nil
+        token += 1
+        if !window.isVisible { web.stopLoading() }   // got what we need: skip the rest of the page
+        finish(job.id, result)
+        next()
+    }
+
+    // The results data is in the page's first HTML, so start reading as soon as it arrives
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        let mine = token
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            guard let self = self, self.token == mine else { return }
+            self.read()
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { read() }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
+
+    func failed(_ error: Error) {
+        let e = error as NSError
+        if e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled { return }   // a redirect, or we stopped it
+        if current != nil { done(["error": "Couldn't load Beatport (\(e.localizedDescription))"]) }
+    }
+
+    func read() {
+        guard current != nil else { return }
+        let mine = token
+        let js = "(function(){var e=document.getElementById('__NEXT_DATA__');return e?e.textContent:('NO_DATA:'+document.title);})()"
+        web.evaluateJavaScript(js) { [weak self] value, _ in
+            guard let self = self, self.token == mine, self.current != nil else { return }
+            let text = (value as? String) ?? ""
+            if !text.isEmpty && !text.hasPrefix("NO_DATA:") {
+                self.done(["data": text])
+            } else if self.polls < 30 {   // still loading, or Beatport's check page (it moves on by itself)
+                self.polls += 1
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self = self, self.token == mine else { return }
+                    self.read()
+                }
+            } else {
+                self.done(["error": "verify"])   // a "verify you're human" box only a person can tick
+            }
+        }
+    }
+
+    func show() {
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        if web.url == nil { web.load(URLRequest(url: URL(string: "https://www.beatport.com/")!)) }
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
     var retries = 0
     var serverStopped = false
+    var beatport: BeatportTab!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(self, name: "djlib")
+        // tells the page this window can do Beatport lookups itself
+        config.userContentController.addUserScript(WKUserScript(source: "window.__djlibNative = {beatport: 1};",
+                                                                injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        beatport = BeatportTab(finish: { [weak self] id, result in self?.sendBeatport(id: id, result: result) })
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1440, height: 900), configuration: config)
         web.uiDelegate = self
         web.navigationDelegate = self
@@ -99,12 +210,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         _ = done.wait(timeout: .now() + 2)
     }
 
-    // The page's Quit button
+    // The page's Quit button, and its Beatport lookups
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         if let body = message.body as? String, body == "quit" {
             serverStopped = true
             NSApp.terminate(nil)
+        } else if let d = message.body as? [String: Any] {
+            if let q = d["bp"] as? String, let id = d["id"] as? String {
+                beatport.lookup(id: id, query: q)
+            } else if d["bpShow"] != nil {
+                beatport.show()
+            }
         }
+    }
+
+    func sendBeatport(id: String, result: [String: Any]) {
+        var r = result
+        r["id"] = id
+        guard let data = try? JSONSerialization.data(withJSONObject: r),
+              let json = String(data: data, encoding: .utf8) else { return }
+        web.evaluateJavaScript("window.__bpResult && window.__bpResult(" + json + ")", completionHandler: nil)
     }
 
     // The server may still be starting: try again for a few seconds.

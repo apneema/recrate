@@ -320,8 +320,12 @@ def parse_beatport(page):
     m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', page, re.S)
     if not m:
         raise LookupError("Beatport's page has changed, so its results can't be read")
+    return parse_beatport_data(json.loads(m.group(1)))
+
+
+def parse_beatport_data(data):
     out = []
-    for t in _find_tracks(json.loads(m.group(1)))[:8]:
+    for t in _find_tracks(data)[:8]:
         gs = [g.get("genre_name") for g in (t.get("genre") if isinstance(t.get("genre"), list) else [t.get("genre") or {}]) if g and g.get("genre_name")]
         sub = t.get("sub_genre") if isinstance(t.get("sub_genre"), dict) else ((t.get("sub_genre") or [{}])[0] if isinstance(t.get("sub_genre"), list) else {})
         out.append({
@@ -370,8 +374,9 @@ def discogs_search(title, artist, token):
         raise
 
 
-def lookup_genre(title, artist, token):
-    """Both sites at once; each side reports its own results or its own problem."""
+def lookup_genre(title, artist, token, beatport=True):
+    """Both sites at once; each side reports its own results or its own problem.
+    beatport=False: the Mac window looks Beatport up itself (a real browser tab gets past its bot check)."""
     from concurrent.futures import ThreadPoolExecutor
 
     def run(fn, *a):
@@ -382,9 +387,9 @@ def lookup_genre(title, artist, token):
         except Exception as e:   # offline, timed out, blocked…
             return {"error": f"Couldn't reach it ({type(e).__name__}: {str(e)[:120]})"}
     with ThreadPoolExecutor(2) as ex:
-        bp = ex.submit(run, beatport_search, title, artist)
+        bp = ex.submit(run, beatport_search, title, artist) if beatport else None
         dc = ex.submit(run, discogs_search, title, artist, token) if token else None
-        return {"beatport": bp.result(), "discogs": dc.result() if dc else {"needs_token": True}}
+        return {"beatport": bp.result() if bp else {}, "discogs": dc.result() if dc else {"needs_token": True}}
 
 
 def deleted_ids(pl_ops, new_playlists, new_parent, base=()):
@@ -1172,7 +1177,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not v:
                     self._json({"error": "unknown track"})
                 else:
-                    self._json(dict(lookup_genre(v["title"], v["artist"], token), query=f'{v["artist"]} {_MIX_RE.sub("", v["title"]).strip()}'))
+                    bp = parse_qs(u.query).get("beatport", ["1"])[0] != "0"
+                    self._json(dict(lookup_genre(v["title"], v["artist"], token, bp), query=f'{v["artist"]} {_MIX_RE.sub("", v["title"]).strip()}'))
             elif u.path.startswith("/api/wave/"):
                 t = S.tracks.get(unquote(u.path[10:]))
                 if not t:
@@ -1210,6 +1216,11 @@ class Handler(BaseHTTPRequestHandler):
                 elif u.path == "/api/playlist/new":
                     tmp = S.new_playlist(b.get("name", ""), b.get("parent"))
                     self._json({"id": tmp, "playlists": S.all_playlists()})
+                elif u.path == "/api/beatport/parse":   # the Mac window's Beatport page data → results
+                    try:
+                        self._json({"results": parse_beatport_data(json.loads(b.get("data") or "{}"))})
+                    except (ValueError, LookupError):
+                        self._json({"error": "Beatport's page has changed, so its results can't be read"})
                 elif u.path == "/api/playlist/op":   # rename / move / delete / new folder, pending until Sync
                     pid = S.pl_op(b)
                     self._json({"id": pid, "playlists": S.all_playlists(), "pending": S.pending_count()})

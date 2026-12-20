@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- Genre lookup: in DJ Library's own window, Beatport is now looked up by a hidden browser tab (the same engine as Safari), so Beatport's bot check sees a normal visit instead of blocking the app (the “HTTP 403 Forbidden” error). The window rebuilds itself once on the next launch. If Beatport ever asks you to prove you're human, the panel shows **Open Beatport**: tick the box, close that window, ↻. Beatport's heading has a ↗ to open the same search on beatport.com. In the Chrome fallback the app asks Beatport directly, as before.
+
 ## 1.29.0 (Dec 20, 2026)
 - Genre lookup: each Beatport match also shows its record label (dashed button). Click it to add the label's name to the comment as a word (e.g. “Groove Disorder”); click again to take it out.
 - Genre lookup shows only results that are your track: same artist and same title on Beatport (the matching mix first), same artist on Discogs, up to 3 each. Everything else Beatport or Discogs found is behind “Show N other results”. A mix name that's already in the title isn't repeated.
