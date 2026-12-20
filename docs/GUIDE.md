@@ -162,7 +162,7 @@ A fast loop: **Untagged** → Tag mode on → listen → `3` `⇧5` `C trippy �
 - **Genre box** (next to the list title): click for your genres with counts, type to narrow, tick as many as you like. **×** clears.
 - **Filters** button (next to the genre search): a BPM range (or ±3% / ±6% around what's playing), Camelot keys, or **Mixes with playing track** (same key, ±1, and the A/B swap).
 - **Quality** (in the Filters box): **MP3 320**, **MP3 under 320**, or **Not MP3**.
-- **Right-click a column header** to filter by it: Track (title or artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one; a plain click works here too), Comment (contains, or empty).
+- **Right-click a column header** to filter by it: Track (title contains), Artist (artist contains), Genre, BPM, Key, Stars, Added (last N days), Playlists (in none / in at least one; a plain click works here too), Comment (contains, or empty).
 - **Each view has its own filters** (Collection, Untagged, each playlist…), so opening a playlist shows everything in it. Filters are saved, so they're still there next time. Whatever's on shows as chips above the list (× clears one, **Clear all** clears everything), and filtered columns get a dot.
 - **Filters on / off** (left of the chips) turns this view's filters off for now; one click brings them back. A filter that can't apply in a view (Playlists inside a playlist, Added inside Recently added) is greyed "not used here".
 - **Playlists & folders**: right-click one in the sidebar to rename, move to a folder, delete, or make a new playlist or folder in or next to it. Deleting never removes tracks from your collection. These wait for Sync like everything else, and ⌘Z undoes.

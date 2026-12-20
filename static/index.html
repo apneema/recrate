@@ -101,7 +101,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .meta{cursor:text;border-radius:4px;margin-left:-4px;padding:0 4px}.meta:hover{background:var(--field)}
 .meta.none{color:var(--faint);font-style:italic}
 .metain{width:100%;font:inherit;color:var(--text);background:var(--field);border:1px solid var(--text);border-radius:4px;padding:0 4px;margin-left:-5px}
-.cols,.row{display:grid;grid-template-columns:16px 6px minmax(200px,2.2fr) minmax(130px,1.3fr) 56px 46px 74px 84px minmax(110px,1fr) minmax(150px,1.5fr);gap:0 12px;align-items:center;padding:0 16px}
+.cols,.row{display:grid;grid-template-columns:16px 6px minmax(180px,2fr) minmax(130px,1.3fr) minmax(130px,1.3fr) 56px 46px 74px 84px minmax(110px,1fr) minmax(150px,1.5fr);gap:0 12px;align-items:center;padding:0 16px}
 .cols{height:32px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--line)}
 .cols button{border:0;background:transparent;padding:0;text-align:left;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
 .scroll{flex:1;overflow:auto;position:relative;min-height:0}
@@ -114,6 +114,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
 .kbps.low{color:#E0B341}
+.row .t2{display:none}
 .ck{width:14px;height:14px;border:1.5px solid #4A505C;border-radius:4px;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#0E1014;font-size:10px;font-weight:800;line-height:1}
 .ck:hover{border-color:var(--text)}.row.sel .ck,.ck.on{background:var(--text);border-color:var(--text)}.row.sel .ck::after,.ck.on::after{content:"✓"}.ck.part{background:var(--text);border-color:var(--text)}.ck.part::after{content:"–"}
 .row:not(.sel) .ck{opacity:0}.row:hover .ck,#rows.multi .row .ck{opacity:1}
@@ -226,7 +227,8 @@ button.navh:hover{color:var(--text2)}
   .toolbar{padding:0 12px;height:41px;box-sizing:border-box}.toolbar h1{font-size:15px;white-space:nowrap}#gsearch{width:150px}
   .cols,.row{grid-template-columns:16px 6px minmax(0,1fr) 40px 32px 76px;gap:0 10px;padding:0 12px}
   .btn{white-space:nowrap}
-  .cols>:nth-child(4),.row>:nth-child(4),.cols>:nth-child(n+8),.row>:nth-child(n+8){display:none}
+  .cols>:nth-child(4),.row>:nth-child(4),.cols>:nth-child(5),.row>:nth-child(5),.cols>:nth-child(n+9),.row>:nth-child(n+9){display:none}
+  .row .t2{display:inline}
   aside{border-left:0;padding:14px 12px;gap:16px}
   .mood{height:44px}.choice{height:32px}.moodtxt{min-height:0}
   header{gap:10px;padding:8px 12px}.brand span,.brand{font-size:0}.brand svg{width:18px;height:18px}
@@ -266,7 +268,7 @@ button.navh:hover{color:var(--text2)}
       <div id="bulk" hidden></div><div id="chips" hidden></div>
       <div class="cols" role="row" title="Click to sort · right-click to filter">
         <span class="ck" id="ckall" role="checkbox" aria-checked="false" aria-label="Select all" title="Select all (⌘A)"></span><span></span>
-        <button data-sort="title" data-col="title">Track</button><button data-sort="genre" data-col="genre">Genre</button><button data-sort="bpm" data-col="bpm">BPM</button><button data-sort="key" data-col="key">Key</button><button data-sort="stars" data-col="stars">Stars</button><button data-sort="added" data-col="added">Added</button><button data-col="pl" class="nosort">Playlists</button><button data-sort="comment" data-col="comment">Comment</button>
+        <button data-sort="title" data-col="title">Track</button><button data-sort="artist" data-col="artist">Artist</button><button data-sort="genre" data-col="genre">Genre</button><button data-sort="bpm" data-col="bpm">BPM</button><button data-sort="key" data-col="key">Key</button><button data-sort="stars" data-col="stars">Stars</button><button data-sort="added" data-col="added">Added</button><button data-col="pl" class="nosort">Playlists</button><button data-sort="comment" data-col="comment">Comment</button>
       </div>
       <div class="scroll" id="scroll" tabindex="-1"><div id="fempty" class="help" hidden></div><div id="rows" style="position:relative"></div></div>
     </main>
@@ -541,14 +543,15 @@ const applyFilters = (keepPause) => { if (!keepPause) fPaused = false; paintFilt
 
 // ---------------------------------------------------------------- column filters (right-click a column header)
 // They stay on as you move between playlists and views, and are saved, so they're still on next time you open the app.
-const COLF0 = () => ({title:'', stars:[], added:0, pl:'', comment:'', cmtEmpty:false, kbps:''});
+const COLF0 = () => ({title:'', artist:'', stars:[], added:0, pl:'', comment:'', cmtEmpty:false, kbps:''});
 let colF = COLF0(), cdropCol = null, filtersLoaded = false, saveFT;
 const KBPS = {'320':'MP3 320', 'lt320':'MP3 under 320', 'notmp3':'Not MP3'};
 const fmtOf = (t) => { const m = /\.([a-z0-9]{2,5})$/i.exec(t.path || ''); return m ? m[1].toUpperCase() : ''; };
 function colFilter(ts) {
   const f = Object.assign({}, colF), aside = asideHere();
   if (aside.has('pl')) f.pl = ''; if (aside.has('added')) f.added = 0; if (aside.has('stars')) f.stars = [];
-  if (f.title) { const q = f.title.toLowerCase(); ts = ts.filter((t) => (t.title + ' ' + t.artist).toLowerCase().includes(q)); }
+  if (f.title) ts = ts.filter((t) => looseHas(t.title, f.title));
+  if (f.artist) ts = ts.filter((t) => looseHas(t.artist, f.artist));
   if (f.stars.length) ts = ts.filter((t) => f.stars.includes(t.stars));
   if (f.added) { const cut = Date.now() - f.added * 864e5; ts = ts.filter((t) => t.added && Date.parse(t.added.slice(0, 10)) >= cut); }
   if (f.pl === 'none') ts = ts.filter((t) => !t.pl.length); else if (f.pl === 'any') ts = ts.filter((t) => t.pl.length);
@@ -563,6 +566,7 @@ function colFilter(ts) {
 function activeFilters() {
   const f = colF, a = [];
   if (f.title) a.push(['Track', '“' + f.title + '”', () => { f.title = ''; }]);
+  if (f.artist) a.push(['Artist', '“' + f.artist + '”', () => { f.artist = ''; }]);
   if (genreF.size) a.push(['Genre', [...genreF].map((x) => x || 'No genre').join(', '), () => { genreF.clear(); fillGenres(); }]);
   if (bpmF.min || bpmF.max) a.push(['BPM', (bpmF.min || '…') + '–' + (bpmF.max || '…'), () => { bpmF = {min:null, max:null}; }]);
   if (keyF.size) a.push(['Key', [...keyF].join(', '), () => { keyF = new Set(); }]);
@@ -582,7 +586,7 @@ function paintChips() {
   el.innerHTML = `<button class="fsw${fPaused ? '' : ' on'}" id="fpause" role="switch" aria-checked="${!fPaused}" title="${fPaused ? 'Click to turn these filters back on' : 'Click to turn these filters off for now'}"><span class="knob"></span>Filters ${fPaused ? 'off' : 'on'}</button>${fPaused ? '<span class="foff">Filters are off · showing everything</span>' : ''}`
     + a.map(([k, v], i) => { const off = aside.has(AS[k]); return `<span class="chip${k === 'Quality' && colF.kbps === 'lt320' ? ' warn' : ''}${off ? ' aside' : ''}"${off ? ' title="Not used in this view. It comes back when you leave."' : ''}><b>${esc(k)}</b> ${esc(v)}${off ? ' <i>· not used here</i>' : ''}<button data-chip="${i}" aria-label="Clear ${esc(k)} filter" title="Clear">×</button></span>`; }).join('')
     + (a.length > 1 ? '<button class="golink" id="chipsclear">Clear all</button>' : '');
-  const on = fPaused ? {} : {title:!!colF.title, genre:genreF.size > 0, bpm:!!(bpmF.min || bpmF.max), key:keyF.size > 0, stars:colF.stars.length > 0, added:!!colF.added, pl:!!colF.pl, comment:!!(colF.comment || colF.cmtEmpty)};
+  const on = fPaused ? {} : {artist:!!colF.artist, title:!!colF.title, genre:genreF.size > 0, bpm:!!(bpmF.min || bpmF.max), key:keyF.size > 0, stars:colF.stars.length > 0, added:!!colF.added, pl:!!colF.pl, comment:!!(colF.comment || colF.cmtEmpty)};
   document.querySelectorAll('.cols [data-col]').forEach((b) => b.classList.toggle('filt', !!on[b.dataset.col]));
 }
 $('#chips').addEventListener('click', (e) => {
@@ -624,7 +628,7 @@ const asideHere = () => new Set(filter.kind === 'pl' ? ['pl'] : filter.kind === 
 function drawColDrop() {
   const c = cdropCol, f = colF; let h = '';
   const tog = (attr, v, on, label) => `<button class="stog" ${attr}="${v}" aria-pressed="${on}">${label}</button>`;
-  if (c === 'title') h = `<div class="navh" style="padding:0 0 6px">Title or artist contains</div><input type="text" id="cf-text" value="${esc(f.title)}" placeholder="Type to filter" spellcheck="false">`;
+  if (c === 'title' || c === 'artist') h = `<div class="navh" style="padding:0 0 6px">${c === 'title' ? 'Title' : 'Artist'} contains</div><input type="text" id="cf-text" value="${esc(f[c])}" placeholder="Type to filter" spellcheck="false">`;
   else if (c === 'stars') h = `<div class="navh" style="padding:0 0 6px">Stars</div><div class="frow">${[0, 1, 2, 3, 4, 5].map((n) => tog('data-cs', n, f.stars.includes(n), n ? n + '★' : 'None')).join('')}</div>`;
   else if (c === 'added') h = `<div class="navh" style="padding:0 0 6px">Added in the last</div><div class="frow">${[7, 30, 90, 365].map((n) => tog('data-ca', n, f.added === n, n === 365 ? 'year' : n + ' days')).join('')}</div><div class="frow"><input type="number" id="cf-days" min="1" style="width:70px" value="${f.added || ''}" placeholder="days"> days</div>`;
   else if (c === 'pl') h = `<div class="navh" style="padding:0 0 6px">Playlists</div><div class="frow">${tog('data-cp', 'none', f.pl === 'none', 'In no playlist')}${tog('data-cp', 'any', f.pl === 'any', 'In at least one')}</div>`;
@@ -654,7 +658,7 @@ $('#cdrop').addEventListener('click', (e) => {
   else if (b.dataset.ca) f.added = f.added === +b.dataset.ca ? 0 : +b.dataset.ca;
   else if (b.dataset.cp) f.pl = f.pl === b.dataset.cp ? '' : b.dataset.cp;
   else if (b.dataset.ce) f.cmtEmpty = !f.cmtEmpty;
-  else if (b.id === 'cf-clear') { if (cdropCol === 'title') f.title = ''; else if (cdropCol === 'stars') f.stars = []; else if (cdropCol === 'added') f.added = 0; else if (cdropCol === 'pl') f.pl = ''; else if (cdropCol === 'comment') { f.comment = ''; f.cmtEmpty = false; } }
+  else if (b.id === 'cf-clear') { if (cdropCol === 'title' || cdropCol === 'artist') f[cdropCol] = ''; else if (cdropCol === 'stars') f.stars = []; else if (cdropCol === 'added') f.added = 0; else if (cdropCol === 'pl') f.pl = ''; else if (cdropCol === 'comment') { f.comment = ''; f.cmtEmpty = false; } }
   drawColDrop(); applyFilters();
 });
 $('#cdrop').addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); closeColDrop(); } e.stopPropagation(); });
@@ -899,7 +903,7 @@ function refilter() {
   $('#dupall').hidden = filter.kind !== 'dupes' || !DUP().removable; $('#dupall').textContent = 'Clean up ' + DUP().removable + ' duplicate group' + (DUP().removable === 1 ? '' : 's') + '…';
   if (sortBy.key) {
     const k = sortBy.key, d = sortBy.dir;
-    const val = (t) => k === 'key' ? camelot(t.key).padStart(3, '0') : (k === 'title' ? (t.artist + ' ' + t.title).toLowerCase() : t[k]);
+    const val = (t) => k === 'key' ? camelot(t.key).padStart(3, '0') : (k === 'title' ? t.title.toLowerCase() : k === 'artist' ? (t.artist + '\u0001' + t.title).toLowerCase() : t[k]);
     ts = [...ts].sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * d; });
   }
   view = ts.map((t) => t.id);
@@ -919,7 +923,8 @@ function renderRows() {
     const pls = t.pl.map(plName).join(', ');
     html += `<div class="row${filter.kind === 'pl' && !t.pl.includes(filter.value) ? ' outpl' : ''}${t.remove ? ' gone' : ''}${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
       <span class="ck" aria-hidden="true"></span><span class="bar" style="background:${m ? m.hex : '#2A2E37'}" title="${m ? esc(m.mood) : 'No mood'}"></span>
-      <span class="cell"><span class="t1">${esc(t.title)}</span>${t.remove ? '<span class="dupb miss">deleting on sync</span>' : filter.kind === 'dupes' && DUP().byId.get(t.id) ? (() => { const pl = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); return pl && pl.keep.id === t.id ? '<span class="dupb keep">⭐ keep</span>' : pl && pl.drop.includes(t) ? '<span class="dupb">duplicate</span>' : `<span class="dupb">${DUP().byId.get(t.id)}</span>`; })() : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${filter.kind === 'pl' && !t.pl.includes(filter.value) ? '<span class="dupb">removed from this playlist</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<br><span style="color:var(--muted)">${esc(t.artist)}</span></span>
+      <span class="cell"><span class="t1">${esc(t.title)}</span>${t.remove ? '<span class="dupb miss">deleting on sync</span>' : filter.kind === 'dupes' && DUP().byId.get(t.id) ? (() => { const pl = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); return pl && pl.keep.id === t.id ? '<span class="dupb keep">⭐ keep</span>' : pl && pl.drop.includes(t) ? '<span class="dupb">duplicate</span>' : `<span class="dupb">${DUP().byId.get(t.id)}</span>`; })() : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${filter.kind === 'pl' && !t.pl.includes(filter.value) ? '<span class="dupb">removed from this playlist</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<span class="t2"><br><span style="color:var(--muted)">${esc(t.artist)}</span></span></span>
+      <span class="cell" style="color:var(--text2)">${esc(t.artist)}</span>
       <span class="cell">${esc(t.genre)}</span>
       <span class="cell mono">${t.bpm ? esc(t.bpm) : '—'}</span>
       <span class="cell mono">${esc(camelot(t.key)) || '—'}</span>
