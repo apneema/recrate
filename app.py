@@ -224,11 +224,11 @@ def backup_db():
 
 
 def named(db, kind, name):
-    """ID of the artist / genre called `name`, adding it to rekordbox if it's new. Empty name clears it."""
+    """ID of the artist / genre / label called `name`, adding it to rekordbox if it's new. Empty name clears it."""
     name = (name or "").strip()
     if not name:
         return None
-    get, add = (db.get_artist, db.add_artist) if kind == "artist" else (db.get_genre, db.add_genre)
+    get, add = {"artist": (db.get_artist, db.add_artist), "genre": (db.get_genre, db.add_genre), "label": (db.get_label, db.add_label)}[kind]
     hit = get(Name=name).first()
     if hit is None:  # same name, different capitals: reuse it rather than make a near-duplicate
         hit = next((x for x in get() if (x.Name or "").strip().lower() == name.lower()), None)
@@ -468,6 +468,8 @@ def write_to_rekordbox(changes, new_playlists, pl_ops=(), new_parent=None):
                 c.ArtistID = named(db, "artist", v)
             elif f == "genre":
                 c.GenreID = named(db, "genre", v)
+            elif f == "label":
+                c.LabelID = named(db, "label", v)
             elif f.startswith("cue:"):
                 write_cue(db, fmt, c, f[4:], v)
             elif f == "path":
@@ -501,12 +503,12 @@ def write_to_rekordbox(changes, new_playlists, pl_ops=(), new_parent=None):
 
 
 def write_file_tags(path, mood, stars, comment, fields, info=None):
-    """Mirror into the MP3 itself: comment (COMM), stars (POPM), mood (TXXX:MOOD), title / artist / genre."""
+    """Mirror into the MP3 itself: comment (COMM), stars (POPM), mood (TXXX:MOOD), title / artist / genre / label (TPUB)."""
     if not path.lower().endswith(".mp3"):
         return "skipped (not an MP3)"
     if not os.path.exists(path):
         return "file not found (is the T7 plugged in?)"
-    from mutagen.id3 import ID3, ID3NoHeaderError, COMM, POPM, TXXX, TIT2, TPE1, TCON
+    from mutagen.id3 import ID3, ID3NoHeaderError, COMM, POPM, TXXX, TIT2, TPE1, TCON, TPUB
     try:
         t = ID3(path)
     except ID3NoHeaderError:
@@ -526,7 +528,7 @@ def write_file_tags(path, mood, stars, comment, fields, info=None):
         m = next((x for x in MOODS if x["n"] == mood), None)
         if m:
             t.add(TXXX(encoding=3, desc="MOOD", text=f'{m["mood"]} ({m["color"]})'))
-    for f, frame in (("title", TIT2), ("artist", TPE1), ("genre", TCON)):
+    for f, frame in (("title", TIT2), ("artist", TPE1), ("genre", TCON), ("label", TPUB)):
         if f in fields:
             t.delall(frame.__name__)
             if (info or {}).get(f):
@@ -923,7 +925,7 @@ class State:
         for e in edits:
             tid, f, v = str(e["id"]), e["field"], e["value"]
             cue = re.fullmatch(r"cue:[A-H]", f)
-            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre", "remove", "path") or f.startswith("pl:") or cue):
+            if tid not in self.tracks or not (f in ("color", "stars", "comment", "title", "artist", "genre", "label", "remove", "path") or f.startswith("pl:") or cue):
                 continue
             if f == "color":
                 v = int(v or 0)
@@ -939,7 +941,7 @@ class State:
                 v = str(v or "")
                 if not os.path.isfile(v):
                     continue
-            elif f in ("title", "artist", "genre"):
+            elif f in ("title", "artist", "genre", "label"):
                 v = " ".join(str(v or "").split())[:300]
                 if f == "title" and not v:
                     continue

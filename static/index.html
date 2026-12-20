@@ -125,7 +125,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .lkr{padding:6px 0;border-top:1px solid var(--line)}.lkt{display:flex;gap:6px;align-items:baseline}.lkn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lkm{line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lkln{color:var(--muted);text-decoration:none}.lkln:hover{color:var(--text)}
 .lkgs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.lkg{height:24px;padding:0 9px;border-radius:12px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);font-size:12px;cursor:pointer}
-.lkg:hover{border-color:var(--text)}.lkmore{display:block;margin:6px 0 2px;font-size:12px}.lkg.on{background:#1F3D2A;border-color:#3CCB5A}
+.lkg:hover{border-color:var(--text)}.lkmore{display:block;margin:6px 0 2px;font-size:12px}.lkl span{color:var(--muted);margin-right:2px}.lkg.on{background:#1F3D2A;border-color:#3CCB5A}
 .row .t2{display:none}
 .ck{width:14px;height:14px;border:1.5px solid #4A505C;border-radius:4px;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#0E1014;font-size:10px;font-weight:800;line-height:1}
 .ck:hover{border-color:var(--text)}.row.sel .ck,.ck.on{background:var(--text);border-color:var(--text)}.row.sel .ck::after,.ck.on::after{content:"✓"}.ck.part{background:var(--text);border-color:var(--text)}.ck.part::after{content:"–"}
@@ -1269,7 +1269,7 @@ function renderPanel() {
   }
   h += `<div class="tinfo"><div class="navh" style="padding:0">${one ? 'Tagging' : 'Tagging ' + ts.length + ' tracks'}</div>`;
   const meta = (f, v, empty) => `<span class="meta${v ? '' : ' none'}" data-meta="${f}" title="Double-click to edit">${esc(v || empty)}</span>`;
-  h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${esc([one.label, camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}${(() => { const f = fmtOf(one); if (f && f !== 'MP3') return ` · <span class="kbps fmt" title="Not an MP3">${esc(f)}</span>`; return one.bitrate ? ` · <span class="kbps${one.bitrate < 320 ? ' low' : ''}" title="${one.bitrate < 320 ? 'MP3 under 320 kbps' : 'MP3'}">${one.bitrate} kbps</span>` : ''; })()}</div>`
+  h += one ? `<div style="font-size:18px;font-weight:600;margin-top:6px">${meta('title', one.title, 'No title')}</div><div style="color:var(--muted)">${meta('artist', one.artist, 'No artist')}</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${meta('genre', one.genre, 'No genre')}${one.label ? ' · ' + meta('label', one.label, '') : ''}${esc([camelot(one.key), one.bpm ? one.bpm + ' BPM' : ''].filter(Boolean).map((x) => ' · ' + x).join(''))}${(() => { const f = fmtOf(one); if (f && f !== 'MP3') return ` · <span class="kbps fmt" title="Not an MP3">${esc(f)}</span>`; return one.bitrate ? ` · <span class="kbps${one.bitrate < 320 ? ' low' : ''}" title="${one.bitrate < 320 ? 'MP3 under 320 kbps' : 'MP3'}">${one.bitrate} kbps</span>` : ''; })()}</div>`
            : `<div style="color:var(--muted);margin-top:6px">Keys and clicks apply to all selected tracks.</div><div style="color:var(--faint);font-size:13px;margin-top:4px">${(() => { const gs = new Set(ts.map((x) => x.genre || '')); return gs.size === 1 ? meta('genre', [...gs][0], 'No genre') : meta('genre', 'Genre: ' + gs.size + ' different', ''); })()}</div>`;
   if (one) h += `<button class="gglbtn" id="googlegenre" title="Look up the genre on Beatport and Discogs" aria-label="Look up the genre on Beatport and Discogs"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>`;
   h += '</div>';
@@ -1339,11 +1339,11 @@ $('#panel').addEventListener('dblclick', (e) => {
   const f = el.dataset.meta;
   if (f === 'genre') return openGenrePicker(sel());
   if (sel().length !== 1) return;
-  const inp = document.createElement('input'); inp.className = 'metain'; inp.value = t[f]; inp.setAttribute('aria-label', f === 'title' ? 'Title' : 'Artist');
+  const inp = document.createElement('input'); inp.className = 'metain'; inp.value = t[f]; inp.setAttribute('aria-label', ({title:'Title', artist:'Artist', label:'Label'})[f]);
   el.replaceWith(inp); inp.focus(); inp.select();
   let done = false;
   const finish = (save) => { if (done) return; done = true; const v = inp.value.trim().replace(/\s+/g, ' ');
-    if (save && v !== t[f] && (v || f !== 'title')) edit([{id:t.id, field:f, value:v}], (f === 'title' ? 'Title: ' : 'Artist: ') + v); else renderPanel(); };
+    if (save && v !== t[f] && (v || f !== 'title')) edit([{id:t.id, field:f, value:v}], ({title:'Title: ', artist:'Artist: ', label:'Label: '})[f] + (v || 'cleared')); else renderPanel(); };
   inp.addEventListener('keydown', (k) => { if (k.key === 'Enter') { k.preventDefault(); finish(true); } else if (k.key === 'Escape') { k.preventDefault(); k.stopPropagation(); finish(false); } });
   inp.addEventListener('blur', () => finish(true));
 });
@@ -1416,7 +1416,7 @@ function lookupHTML(t) {
   else if (!(bp.results || []).length) h += '<div class="help">No matches.</div>';
   else for (const x of lkPick(t, bp.results, 'bp')) h += x.more ? x.more : `<div class="lkr"><div class="lkt"><span class="lkn">${esc(x.title)}${x.mix && !x.title.toLowerCase().includes(x.mix.toLowerCase()) ? ' <span style="color:var(--muted)">(' + esc(x.mix) + ')</span>' : ''}</span>${link(x.url)}</div>`
     + `<div class="help lkm">${[x.artists, x.label, x.date.slice(0, 4), x.bpm ? x.bpm + ' BPM' : ''].filter(Boolean).map(esc).join(' · ')}</div>`
-    + `<div class="lkgs">${x.genre ? chip(x.genre, 'Beatport') : ''}${x.subgenre ? chip(x.subgenre, 'Beatport') : ''}</div></div>`;
+    + `<div class="lkgs">${x.genre ? chip(x.genre, 'Beatport') : ''}${x.subgenre ? chip(x.subgenre, 'Beatport') : ''}${x.label ? `<button class="lkg lkl${x.label === t.label ? ' on' : ''}" data-lklabel="${esc(x.label)}" title="Set the label to “${esc(x.label)}”"><span>Label</span> ${esc(x.label)}</button>` : ''}</div></div>`;
   // Discogs
   h += '<div class="lksrc">Discogs</div>';
   const dc = r.discogs || {};
@@ -1427,11 +1427,13 @@ function lookupHTML(t) {
     + `<div class="help lkm">${[x.label, x.year, x.format, x.country].filter(Boolean).map(esc).join(' · ')}</div>`
     + `<div class="lkgs">${x.styles.map((g) => chip(g, 'Discogs style')).join('')}${x.genres.map((g) => chip(g, 'Discogs genre')).join('')}</div></div>`;
   const q = [t.title.replace(/\s*[(\[](original|extended|radio|club)( mix| edit| version)?[)\]]/ig, '').trim(), t.artist, 'genre'].filter(Boolean).join(' ');
-  return h + `<div class="help" style="margin-top:8px">Click a genre to use it · <a class="golink" href="https://www.google.com/search?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">Search Google ↗</a></div></div>`;
+  return h + `<div class="help" style="margin-top:8px">Click a genre or label to use it · <a class="golink" href="https://www.google.com/search?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">Search Google ↗</a></div></div>`;
 }
 $('#panel').addEventListener('click', async (e) => {
   const g = e.target.closest('[data-lkgenre]');
   if (g) { const ts = sel(); if (ts.length === 1 && ts[0].genre !== g.dataset.lkgenre) edit([{id:ts[0].id, field:'genre', value:g.dataset.lkgenre}], 'Genre: ' + g.dataset.lkgenre); return; }
+  const lb = e.target.closest('[data-lklabel]');
+  if (lb) { const ts = sel(); if (ts.length === 1 && ts[0].label !== lb.dataset.lklabel) edit([{id:ts[0].id, field:'label', value:lb.dataset.lklabel}], 'Label: ' + lb.dataset.lklabel); return; }
   const mo = e.target.closest('[data-lkmore]'); if (mo) { const k = sel()[0].id + mo.dataset.lkmore; lkMore.has(k) ? lkMore.delete(k) : lkMore.add(k); renderPanel(); return; }
   if (e.target.id === 'lkclose') { lkOpen = null; renderPanel(); }
   else if (e.target.id === 'lkagain') lookupGenre(true);
@@ -2354,7 +2356,7 @@ async function openSync() {
   let pv; try { pv = await api('/api/sync/preview'); } catch (e) { m.querySelector('.help').textContent = 'Error: ' + e.message; return; }
   const choices = {};
   const fmt = (f, v) => f === 'path' ? shortPath(v) : f === 'remove' ? (v ? 'remove + file to Trash' : 'keep') : f.startsWith('cue:') ? (v == null ? 'none' : fmtTime(v)) : f === 'color' ? (moodOf(v) ? moodOf(v).mood : 'none') : f === 'stars' ? (v ? '★'.repeat(v) : 'none') : f.startsWith('pl:') ? (v ? 'in' : 'not in') : (v || '(empty)');
-  const fname = (c) => c.field === 'path' ? 'File location' : c.field === 'remove' ? 'Delete' : c.field.startsWith('cue:') ? 'Cue ' + c.field.slice(4) : ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre'})[c.field] || 'Playlist';
+  const fname = (c) => c.field === 'path' ? 'File location' : c.field === 'remove' ? 'Delete' : c.field.startsWith('cue:') ? 'Cue ' + c.field.slice(4) : ({color:'Mood', stars:'Stars', comment:'Comment', title:'Title', artist:'Artist', genre:'Genre', label:'Label'})[c.field] || 'Playlist';
   const dot = (c) => c.field === 'color' && moodOf(c.to) ? `<span class="sw" style="background:${moodOf(c.to).hex}"></span>` : '';
   const draw = () => {
     const n = (f) => pv.changes.filter((c) => f(c.field)).length;
