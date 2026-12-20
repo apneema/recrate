@@ -670,6 +670,8 @@ def suggest_smart(w, b_rule="best", phrase_bars=32):
         return {"error": "no clear drop found", "drops": []}
     d = max(cands, key=lambda c: c["score"])
     before = [c for c in cands if c["bar"] <= d["bar"] - phrase_bars and c["dip"] >= 4]
+    if not before:   # a late big drop: earlier drops with a shorter breakdown, or a bit closer to D, still count for B
+        before = [c for c in cands if c["bar"] <= d["bar"] - phrase_bars] or [c for c in cands if c["bar"] <= d["bar"] - 16]
     flags = []
     if before:
         b = max(before, key=lambda c: c["score"]) if b_rule == "best" else before[0]
@@ -681,9 +683,12 @@ def suggest_smart(w, b_rule="best", phrase_bars=32):
     if b["bar"] < phrase_bars:
         flags.append(f"drop B is only {b['bar']} bars in: A set to bar 1")
     if d:
-        c = max(b["bar"], d["bar"] - phrase_bars)
-        cues += [{"name": "C", "t": down[c], "bar": c + 1, "what": f"{phrase_bars} bars before the big drop"},
-                 {"name": "D", "t": d["t"], "bar": d["bar"] + 1, "what": "the big drop"}]
+        c = d["bar"] - phrase_bars
+        if c - b["bar"] >= 8:   # C needs its own spot: at least 8 bars after B
+            cues.append({"name": "C", "t": down[c], "bar": c + 1, "what": f"{phrase_bars} bars before the big drop"})
+        else:   # drop B already sits (about) 32 bars before D: one cue there, not two on top of each other
+            flags.append(f"drop B is {phrase_bars} bars before the big drop, so C is left out")
+        cues.append({"name": "D", "t": d["t"], "bar": d["bar"] + 1, "what": "the big drop"})
     else:
         flags.append("only one big drop found: C and D left empty")
     return {"cues": cues, "method": "smart-" + b_rule, "flags": flags,

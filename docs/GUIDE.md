@@ -301,3 +301,9 @@ No key by default (add one in Settings): jump to cue A–D, add suggested cues, 
 - Everything stays on your Mac. The app talks only to rekordbox's files, your music files, and GitHub (for updates). The 🔍 button opens Google in your browser.
 - Your settings and unsynced edits are in `~/Music/djlib/data/`. They're never uploaded and survive updates.
 - Each sync keeps a rekordbox backup in `~/Music/rb_backups/` (last 10).
+
+### Placing cues precisely
+- **▲ markers** along the bottom of the waveform are the drops DJ Library found. Click one to put cue A–D exactly on it.
+- Cues **snap** to beat 1 of the nearest bar, and to a phrase start when you're within a bar of one. Drag a flag with **⇧** for any bar, **⌥** for any beat.
+- While you **drag** a cue flag, a zoomed view of ±8 bars shows every bar number.
+- **⇧→ / ⇧←** jump the playhead phrase by phrase; press the set-cue key (⌥A…⌥D) when the drop hits.

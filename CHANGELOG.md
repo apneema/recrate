@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased (held for the next combined push)
+- **▲ Drop markers** on the waveform: every drop DJ Library found gets a ▲ along the bottom. Hover shows “Drop · bar 92 · 2:53”; click it for a menu to put cue A–D exactly there (or play from it).
+- **Cues snap to the bar**, and to the start of a phrase (every 8 bars, rekordbox's phrases, the drops) when you're within a bar of one, whether you set them at the playhead, from the right-click menu or by dragging. Drag with ⇧ for any bar, ⌥ for any beat. ‹ › nudges still move exactly 1 bar (⇧ 8).
+- **Zoom while dragging**: dragging a cue flag shows a close-up of ±8 bars above the waveform, every bar numbered, phrase starts and drops brighter.
+- **Bar lines** every 8 bars on the waveform, brighter every 32. Hovering shows the bar number, as before.
+- **Jump by phrase**: ⇧→ / ⇧← move the playhead to the next / previous phrase start (or drop), so you can skip through, hear the drop, and set the cue on it. ← / → (16 bars) now land on beat 1 of a bar.
+- Suggested cues: a big drop late in the track no longer pushes everything to the end. B can come from an earlier drop with a shorter breakdown (or one 16–32 bars before the big drop), so A–D spread across the track. Two suggested cues never land on top of each other: when drop B is already (about) 32 bars before the big drop, C is left out.
 - Genre lookup: in DJ Library's own window, Beatport is now looked up by a hidden browser tab (the same engine as Safari), so Beatport's bot check sees a normal visit instead of blocking the app (the “HTTP 403 Forbidden” error). The window rebuilds itself once on the next launch. If Beatport ever asks you to prove you're human, the panel shows **Open Beatport**: tick the box, close that window, ↻. Beatport's heading has a ↗ to open the same search on beatport.com. In the Chrome fallback the app asks Beatport directly, as before.
 
 ## 1.29.0 (Dec 20, 2026)

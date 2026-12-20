@@ -119,6 +119,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
 .kbps.low{color:#E0B341}
+#loupe{position:fixed;z-index:60;display:none;border:1px solid #3A3F4A;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.55);pointer-events:none}
 .lk{border:1px solid #3A3F4A;border-radius:8px;padding:10px;background:var(--panel2);font-size:13px}
 .lkhd{display:flex;align-items:center;gap:8px;margin-bottom:4px}.lkhd .help{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .lksrc{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:10px 0 4px}
@@ -292,7 +293,7 @@ button.navh:hover{color:var(--text2)}
     <button class="play" id="playbtn" aria-label="Play"><svg id="playicon" width="14" height="14" viewBox="0 0 24 24" fill="#0E0F12" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg></button>
     <button class="pbtn" id="nextbtn" aria-label="Next track" title="Next (N)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
     <div class="np" title="Double-click to open this track in the tag panel"><div id="npt" style="font-weight:600">Nothing playing</div><div id="npa" style="color:var(--muted);font-size:13px">Space plays the selected track</div></div>
-    <div class="wavebox" id="wavebox"><canvas id="wave" role="img" aria-label="Waveform. Click to play from that point, drag a cue flag to move it, right-click to set a cue."></canvas><div class="wtip" id="wtip"></div></div>
+    <div class="wavebox" id="wavebox"><canvas id="wave" role="img" aria-label="Waveform. Click to play from that point, click a ▲ drop to put a cue there, drag a cue flag to move it, right-click to set a cue."></canvas><div class="wtip" id="wtip"></div></div>
     <span class="time mono" id="time">0:00 / 0:00</span>
     <div class="jumps"><div class="cuebtns" id="cuebtns" aria-label="Hot cues"></div><div class="j16"><button class="btn" id="back16">← 16 bars</button><button class="btn" id="fwd16">16 bars →</button></div></div>
     <button class="pbtn tog" id="shufbtn" aria-pressed="false" title="Shuffle the current list (X)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -1808,9 +1809,19 @@ function togglePlay() {
   if (cursor && cursor !== playingId) return playTrack(cursor);
   if (!playingId) return; audio.paused ? audio.play() : audio.pause();
 }
-function jumpBars(n) {
+function jumpBars(n) {   // on the beat grid when we have it, so you land on beat 1 of a bar
   const t = byId.get(playingId); if (!t || !audio.duration) return;
+  const d = (W && waveId === playingId && W.down) || [];
+  if (d.length > 1) { const now = audio.currentTime; let i = 0; while (i + 1 < d.length && d[i + 1] <= now + 0.05) i++; audio.currentTime = d[Math.max(0, Math.min(d.length - 1, i + n))]; return; }
   const bpm = t.bpm || 128; audio.currentTime = Math.max(0, Math.min(audio.duration - 0.5, audio.currentTime + n * 4 * 60 / bpm));
+}
+function jumpPhrase(dir) {   // to the start of the next / previous 8-bar phrase (or a drop), then set a cue key: it lands right on it
+  if (!playingId || !audio.duration) return;
+  const d = (W && waveId === playingId && W.down) || []; if (d.length < 2) return jumpBars(8 * dir);
+  const now = audio.currentTime, ps = phraseStarts().map((i) => d[i]);
+  const to = dir > 0 ? ps.find((x) => x > now + 0.25) : [...ps].reverse().find((x) => x < now - 0.75);
+  if (to == null) return toast(dir > 0 ? 'No more phrases' : 'Start of the track');
+  audio.currentTime = to; if (audio.paused) audio.play();
 }
 audio.addEventListener('timeupdate', () => {
   $('#time').textContent = fmtTime(audio.currentTime) + ' / ' + fmtTime(audio.duration);
@@ -1904,7 +1915,7 @@ function anchored(t, w) {   // suggestions for the letters you don't have yet, f
       put('D', bd, 'the big drop');
     }
   }
-  if (!has('C') && val('D') != null) put('C', at(Math.max(B != null ? idx(B) : 0, idx(val('D')) - 32)), '32 bars before D');
+  if (!has('C') && val('D') != null) { const ci = idx(val('D')) - 32; if (ci >= 0 && (B == null || ci - idx(B) >= 8)) put('C', at(ci), '32 bars before D'); }   // never on top of B
   if (o.A != null && !has('A')) put('A', o.A, 'moved by you'); if (o.C != null && !has('C')) put('C', o.C, 'moved by you');
   // keep the order A ≤ B ≤ C ≤ D against the cues you have; anything that breaks it is left out
   const order = ['A', 'B', 'C', 'D'];
@@ -1923,18 +1934,36 @@ function stepSuggest(L, dir, big) {   // ‹ ›: 1 bar per click, ⇧ 8 bars (s
   if (j === i) return toast(dir > 0 ? 'End of the track' : 'Start of the track');
   let nx = d[j];
   if (big && W.suggest) { const lo = Math.min(d[i], d[j]), hi = Math.max(d[i], d[j]); const st = (W.suggest.drops || []).map((x) => x.t).filter((x) => x > lo + 0.5 && x < hi - 0.5).sort((a, b) => dir > 0 ? a - b : b - a); if (st.length) nx = st[0]; }
-  if (real) return setCue(L, nx);
+  if (real) return setCue(L, nx, true);
   SOVR.set(t.id, {...(SOVR.get(t.id) || {}), [L]:nx}); drawWave(); renderCueBtns();
 }
+// Cue placement. Drops land on beat 1 of a bar, almost always where an 8-bar phrase starts, so a cue snaps to the
+// nearest bar, and to a phrase start when you're within a bar of one. Hold ⇧ while dragging for any bar, ⌥ for any beat.
+function nearestBar(t) { const d = (W && W.down) || []; let bi = -1, bd = Infinity; for (let i = 0; i < d.length; i++) { const x = Math.abs(d[i] - t); if (x < bd) { bd = x; bi = i; } else if (d[i] > t) break; } return bi; }
+function phraseStarts() {   // bar indexes where a phrase starts: every 8 bars of the grid, rekordbox's phrases, and the drops found
+  const d = (W && W.down) || [], st = new Set();
+  for (let i = 0; i < d.length; i += 8) st.add(i);
+  for (const p of (W.phr || [])) { const i = nearestBar(p.t); if (i >= 0) st.add(i); }
+  for (const x of ((W.suggest || {}).drops || [])) { const i = nearestBar(x.t); if (i >= 0) st.add(i); }
+  return [...st].sort((a, b) => a - b);
+}
+function snapCue(t, how) {   // how: undefined = phrase/bar, 'bar', 'beat'
+  const d = (W && W.down) || []; if (d.length < 2 || how === 'beat') return snapBeat(t);
+  const i = nearestBar(t); if (how === 'bar') return d[i];
+  const barLen = (d[d.length - 1] - d[0]) / (d.length - 1);
+  let best = null; for (const j of phraseStarts()) if (Math.abs(d[j] - t) <= barLen && (best == null || Math.abs(d[j] - t) < Math.abs(d[best] - t))) best = j;
+  return d[best != null ? best : i];
+}
+const barNo = (t) => { const i = nearestBar(t); return i >= 0 ? i + 1 : null; };
 function snapBeat(t) {   // nearest beat on rekordbox's grid (quantize)
   const d = (W && W.down) || []; if (d.length < 2) return t;
   let i = d.findIndex((x) => x > t) - 1; if (i < 0) i = t < d[0] ? 0 : d.length - 2; i = Math.min(i, d.length - 2);
   const beat = (d[i + 1] - d[i]) / 4; return Math.max(0, +(d[i] + Math.round((t - d[i]) / beat) * beat).toFixed(3));
 }
-function setCue(name, at) {
+function setCue(name, at, exact) {   // exact: already on the spot you want (nudges, drop markers, a drag)
   const t = byId.get(waveId); if (!t) return;
   if (at === null) return edit([{id:t.id, field:'cue:' + name, value:null}], 'Removed cue ' + name);
-  at = snapBeat(at); edit([{id:t.id, field:'cue:' + name, value:at}], 'Cue ' + name + ' at ' + fmtTime(at));
+  at = exact ? at : snapCue(at); edit([{id:t.id, field:'cue:' + name, value:at}], 'Cue ' + name + ' at ' + fmtTime(at) + (barNo(at) ? ' · bar ' + barNo(at) : ''));
 }
 function cueAtPlayhead(name) {
   if (!waveId || waveId !== playingId) return toast('Play the selected track, then set cue ' + name);
@@ -1970,9 +1999,8 @@ function drawWave() {
   }
   const dur = waveDur() || W.dur, x = (t) => t / dur * w;
   const pos = waveId === playingId ? audio.currentTime : 0;
-  // 16-bar lines from the beat grid
-  g.fillStyle = '#2A2E37';
-  W.down.forEach((t, i) => { if (i % 16 === 0) g.fillRect(Math.round(x(t)), 0, 1, wh); });
+  // bar lines from the beat grid: every 8 bars, brighter every 32 (a phrase)
+  W.down.forEach((t, i) => { if (i % 8 === 0) { g.fillStyle = i % 32 === 0 ? '#3A3F4A' : '#24272E'; g.fillRect(Math.round(x(t)), 0, 1, wh); } });
   // waveform: bottom-anchored like rekordbox's overview; dimmed after the playhead
   const n = W.cols.length, bw = w / n;
   for (let i = 0; i < n; i++) {
@@ -1993,6 +2021,11 @@ function drawWave() {
       g.fillRect(cx, 0, 14, 13); g.fillStyle = '#0E0F12'; g.font = '600 10px Inter, system-ui'; g.fillText(c.name, cx + 3.5, 10);
     }
   }
+  // ▲ drop markers along the bottom
+  for (const dp of ((W.suggest || {}).drops || [])) {
+    const dx = Math.round(x(dp.t)), on = hoverDrop && hoverDrop.t === dp.t;
+    g.fillStyle = on ? '#FFFFFF' : 'rgba(236,237,239,.7)'; g.beginPath(); g.moveTo(dx, wh - (on ? 11 : 9)); g.lineTo(dx - (on ? 6 : 5), wh); g.lineTo(dx + (on ? 6 : 5), wh); g.closePath(); g.fill();
+  }
   // playhead + hover line
   if (pos) { g.fillStyle = '#ECEDEF'; g.fillRect(Math.round(x(pos)), 0, 2, h); }
   if (hoverX !== null) { g.fillStyle = 'rgba(236,237,239,.5)'; g.fillRect(Math.round(hoverX), 0, 1, h); }
@@ -2004,11 +2037,34 @@ wb.addEventListener('mousemove', (e) => {
   const tip = $('#wtip'); tip.style.display = 'block'; tip.style.left = hoverX + 'px';
   const bar = W.down.length ? W.down.filter((d) => d <= t).length : 0;
   const durNow = waveDur() || W.dur; const near = cueMarks().find((c) => c.kind !== 'memory' && Math.abs(c.t / durNow * r.width - hoverX) < 7);
-  tip.textContent = near ? (near.kind === 'suggest' ? 'Suggested ' : 'Hot cue ') + near.name + ' · ' + fmtTime(near.t) + (near.bar ? ' · bar ' + near.bar : '') + (near.what && near.kind !== 'memory' ? ' · ' + near.what : '')
+  const dr = (e.clientY - r.top) > r.height - 26 ? dropAt(hoverX, r.width) : null; hoverDrop = dr;
+  tip.textContent = dr ? '▲ Drop · bar ' + dr.bar + ' · ' + fmtTime(dr.t) + ' · click to put a cue here' : near ? (near.kind === 'suggest' ? 'Suggested ' : 'Hot cue ') + near.name + ' · ' + fmtTime(near.t) + (near.bar ? ' · bar ' + near.bar : '') + (near.what && near.kind !== 'memory' ? ' · ' + near.what : '')
                          : fmtTime(t) + (bar ? ' · bar ' + bar : '') + (ph ? ' · ' + ph.name : ''); drawWave();
 });
-wb.addEventListener('mouseleave', () => { hoverX = null; $('#wtip').style.display = 'none'; drawWave(); });
+wb.addEventListener('mouseleave', () => { hoverX = null; hoverDrop = null; $('#wtip').style.display = 'none'; drawWave(); });
 let DRAG = null, dragged = false;   // dragging a cue flag on the waveform
+function drawLoupe(at, name, clientX) {   // ±8 bars around the cue you're dragging, every bar numbered
+  const d = W.down || []; if (d.length < 2) return;
+  let cv = $('#loupe'); if (!cv) { cv = document.createElement('canvas'); cv.id = 'loupe'; document.body.appendChild(cv); }
+  const W2 = 440, H = 96, dpr = devicePixelRatio || 1; cv.style.width = W2 + 'px'; cv.style.height = H + 'px'; cv.width = W2 * dpr; cv.height = H * dpr; cv.style.display = 'block';
+  const r = wb.getBoundingClientRect(); cv.style.left = Math.max(8, Math.min(innerWidth - W2 - 8, clientX - W2 / 2)) + 'px'; cv.style.top = Math.max(8, r.top - H - 10) + 'px';
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#121418'; g.fillRect(0, 0, W2, H);
+  const i = nearestBar(at), t0 = d[Math.max(0, i - 8)], t1 = d[Math.min(d.length - 1, i + 8)] || (W.dur || at + 10), x = (t) => (t - t0) / (t1 - t0) * W2, wh = H - 18;
+  const n = W.cols.length, dur = W.dur || waveDur();
+  for (let k = Math.floor(t0 / dur * n); k <= Math.ceil(t1 / dur * n) && k < n; k++) {   // waveform for this stretch
+    const [hh, rr, gg, bb] = W.cols[k] || [0, 0, 0, 0], bh = Math.max(1, hh / 255 * (wh - 14));
+    const xa = x(k / n * dur), xb = x((k + 1) / n * dur); g.fillStyle = `rgba(${rr},${gg},${bb},.9)`; g.fillRect(xa, wh - bh, Math.max(1, xb - xa - 0.5), bh);
+  }
+  const ps = new Set(phraseStarts()); g.font = '10px ui-monospace, Menlo, monospace'; g.textAlign = 'center';
+  for (let k = Math.max(0, i - 8); k <= Math.min(d.length - 1, i + 8); k++) {   // a line and a number on every bar; phrase starts brighter
+    const bx = Math.round(x(d[k])); g.fillStyle = ps.has(k) ? 'rgba(236,237,239,.55)' : 'rgba(236,237,239,.18)'; g.fillRect(bx, 0, 1, wh);
+    g.fillStyle = ps.has(k) ? '#ECEDEF' : '#6B7080'; g.fillText(String(k + 1), bx, H - 5);
+  }
+  for (const c of cueMarks()) if (c.kind !== 'memory' && c.name !== name && c.t >= t0 && c.t <= t1) { g.fillStyle = 'rgba(60,203,90,.8)'; g.fillRect(Math.round(x(c.t)), 0, 1.5, wh); g.fillText(c.name, x(c.t) + 7, 11); }
+  const cx = Math.round(x(at)); g.fillStyle = name === 'B' || name === 'D' ? '#FF9A2E' : '#2DD4D9'; g.fillRect(cx - 1, 0, 2.5, wh); g.fillRect(cx, 0, 16, 13);
+  g.fillStyle = '#0E0F12'; g.font = '600 10px Inter, system-ui'; g.textAlign = 'left'; g.fillText(name, cx + 4, 10);
+}
+const hideLoupe = () => { const cv = $('#loupe'); if (cv) cv.style.display = 'none'; };
 wb.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || !waveId || !W || W.error) return;
   const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur, x = e.clientX - r.left;
@@ -2019,33 +2075,50 @@ wb.addEventListener('mousedown', (e) => {
 document.addEventListener('mousemove', (e) => {
   if (!DRAG) return; const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur;
   if (Math.abs(e.clientX - DRAG.x0) > 3) dragged = true; if (!dragged) return;
-  DRAG.t = snapBeat(Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur))); drawWave();
-  const tip = $('#wtip'); tip.style.display = 'block'; tip.textContent = 'Cue ' + DRAG.name + ' → ' + fmtTime(DRAG.t);
+  DRAG.t = snapCue(Math.max(0, Math.min(dur, (e.clientX - r.left) / r.width * dur)), e.altKey ? 'beat' : e.shiftKey ? 'bar' : undefined); drawWave();
+  const tip = $('#wtip'); tip.style.display = 'block'; tip.textContent = 'Cue ' + DRAG.name + ' → ' + fmtTime(DRAG.t) + (barNo(DRAG.t) ? ' · bar ' + barNo(DRAG.t) : '');
+  drawLoupe(DRAG.t, DRAG.name, e.clientX);
 });
 document.addEventListener('mouseup', () => {
-  if (!DRAG) return; const d = DRAG; DRAG = null;
-  if (dragged && d.id === waveId) setCue(d.name, d.t); else drawWave();
+  if (!DRAG) return; const d = DRAG; DRAG = null; hideLoupe();
+  if (dragged && d.id === waveId) setCue(d.name, d.t, true); else drawWave();
   setTimeout(() => { dragged = false; }, 0);
 });
 wb.addEventListener('click', (e) => {
   if (dragged) return;
   if (!waveId) return; const r = wb.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * (waveDur() || (W && W.dur) || 0);
+  const dr = (e.clientY - r.top) > r.height - 26 ? dropAt(e.clientX - r.left, r.width) : null;   // a ▲ (bottom of the waveform)
+  if (dr) return openCueMenu(e.clientX, r.top, dr.t, 'drop');
   if (waveId !== playingId) playTrack(waveId, t); else { audio.currentTime = t; if (audio.paused) audio.play(); }
 });
 wb.addEventListener('contextmenu', (e) => {
-  if (!waveId || !W || W.error) return; e.preventDefault(); closeCueMenu();
-  const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur, at = snapBeat((e.clientX - r.left) / r.width * dur);
-  const marks = cueMarks(), near = marks.find((c) => c.kind === 'hot' && Math.abs(c.t / dur * r.width - (e.clientX - r.left)) < 8);
+  if (!waveId || !W || W.error) return; e.preventDefault();
+  const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur;
+  const dr = dropAt(e.clientX - r.left, r.width);
+  openCueMenu(e.clientX, e.clientY, dr ? dr.t : snapCue((e.clientX - r.left) / r.width * dur), dr ? 'drop' : 'snapped');
+});
+function openCueMenu(cx, cy, at, why) {
+  closeCueMenu(); const r = wb.getBoundingClientRect(), dur = waveDur() || W.dur;
+  const marks = cueMarks(), near = marks.find((c) => c.kind === 'hot' && Math.abs(c.t / dur * r.width - (cx - r.left)) < 8);
   const t = byId.get(waveId), hot = (t && t.hot) || {};
-  let h = `<div class="help" style="padding:4px 8px">${fmtTime(at)} (on the beat)</div>`;
+  let h = `<div class="help" style="padding:4px 8px">${why === 'drop' ? '▲ Drop · ' : ''}${fmtTime(at)}${barNo(at) ? ' · bar ' + barNo(at) : ''}</div>`;
   for (const n of ['A', 'B', 'C', 'D']) h += `<button class="gopt" data-set="${n}"><span class="cuechip">${n}</span><span class="gn">${hot[n] != null ? 'Move cue ' + n + ' here' : 'Set cue ' + n + ' here'}</span><span class="gc">${esc(keyLabel('setcue' + n))}</span></button>`;
   if (near) h += `<button class="gopt" data-del="${near.name}"><span class="cuechip off">${near.name}</span><span class="gn">Remove cue ${near.name}</span></button>`;
   if (marks.some((m) => m.kind === 'suggest')) h += `<button class="gopt" data-sugg="1"><span class="cuechip sug">✦</span><span class="gn">Add suggested A–D</span></button>`;
+  h += `<button class="gopt" data-playat="1"><span class="cuechip sug">▶</span><span class="gn">Play from here</span></button>`;
   const m = document.createElement('div'); m.id = 'cuemenu'; m.innerHTML = h; document.body.appendChild(m);
-  const w = 230, hgt = m.offsetHeight; m.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px'; m.style.top = Math.max(8, e.clientY - hgt - 6) + 'px';
+  const w = 230, hgt = m.offsetHeight; m.style.left = Math.min(cx, innerWidth - w - 8) + 'px'; m.style.top = Math.max(8, cy - hgt - 6) + 'px';
   m.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; closeCueMenu();
-    if (b.dataset.set) setCue(b.dataset.set, at); else if (b.dataset.del) setCue(b.dataset.del, null); else if (b.dataset.sugg) addSuggested(); });
-});
+    if (b.dataset.set) setCue(b.dataset.set, at, true); else if (b.dataset.del) setCue(b.dataset.del, null); else if (b.dataset.sugg) addSuggested();
+    else if (b.dataset.playat) { if (waveId !== playingId) playTrack(waveId, at); else { audio.currentTime = at; if (audio.paused) audio.play(); } } });
+}
+// ---- drop markers: ▲ at every drop DJ Library found; click one to put a cue exactly there
+function dropAt(x, width) {
+  const dur = waveDur() || (W && W.dur); if (!W || !dur || !W.suggest) return null;
+  const ds = (W.suggest.drops || []).map((d) => ({...d, x:d.t / dur * width})).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
+  return ds.length && Math.abs(ds[0].x - x) <= 6 ? ds[0] : null;
+}
+let hoverDrop = null;
 const closeCueMenu = () => { const m = $('#cuemenu'); if (m) m.remove(); };
 document.addEventListener('mousedown', (e) => { if (!e.target.closest('#cuemenu')) closeCueMenu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#cuemenu')) { e.stopPropagation(); closeCueMenu(); } }, true);
@@ -2148,6 +2221,8 @@ act('nexttrack', 'Playback', 'Next track', ['N'], () => playNext(false));
 act('prevtrack', 'Playback', 'Previous track', ['B'], playPrev);
 act('fwd16', 'Playback', 'Jump 16 bars forward', ['→'], () => jumpBars(16));
 act('back16', 'Playback', 'Jump 16 bars back', ['←'], () => jumpBars(-16));
+act('nextphrase', 'Playback', 'Next phrase start (8 bars / drop)', ['Shift+→'], () => jumpPhrase(1));
+act('prevphrase', 'Playback', 'Previous phrase start', ['Shift+←'], () => jumpPhrase(-1));
 act('tagmode', 'Playback', 'Tag mode on / off', ['Shift+T'], () => $('#tagbtn').click());
 act('voldown', 'Playback', 'Volume down', ['-'], () => setVol(audio.volume - 0.1));
 act('volup', 'Playback', 'Volume up', ['='], () => setVol(audio.volume + 0.1));
