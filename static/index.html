@@ -119,6 +119,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
 .kbps.low{color:#E0B341}
+.sgrid{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,2fr);gap:6px 8px;align-items:center}.sgrid.s2{grid-template-columns:70px minmax(0,1fr)}
+.sgrid .sw{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 11px "JetBrains Mono",ui-monospace,Menlo,monospace;color:#0E0F12}
+@media (max-width:640px){.sgrid{grid-template-columns:28px minmax(0,1fr)}.sgrid input[data-md]{grid-column:2}}
 #loupe{position:fixed;z-index:60;display:none;border:1px solid #3A3F4A;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.55);pointer-events:none}
 .lk{border:1px solid #3A3F4A;border-radius:8px;padding:10px;background:var(--panel2);font-size:13px}
 .lkhd{display:flex;align-items:center;gap:8px;margin-bottom:4px}.lkhd .help{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -308,7 +311,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ROW_H = 44;
 const QKEYS = ['Q','W','E','R','T'];
-const STAR_DESC = {1:'Opener / chill', 3:'Solid groove', 5:'Peak hour'};
+let STAR_DESC = {1:'Opener / chill', 3:'Solid groove', 5:'Peak hour'};   // replaced by your own on load
 
 let L = {tracks:[], playlists:[], moods:[], vibes:[], settings:{quick:[]}};
 let byId = new Map();
@@ -417,7 +420,53 @@ async function load(reload) {
   for (const id of [...selected]) if (!byId.has(id)) selected.delete(id);
   if (cursor && !byId.has(cursor)) cursor = null;
   setStatus(L); restoreFilters();
+  if (L.stars) STAR_DESC = Object.fromEntries(Object.entries(L.stars).map(([k, v]) => [+k, v]));
+  for (const a of ACTIONS) { const m = /^mood(\d)$/.exec(a.id); if (m) a.label = 'Mood: ' + ((moodOf(+m[1]) || {}).mood || m[1]); }
   renderNav(); refilter(); paintChips(); renderPanel(); paintToggles(); audio.volume = PLR().vol; $('#vol').value = PLR().vol;
+  if (L.settings && L.settings.setupDone === false && !$('#setupdlg')) openSetup(true);   // first launch
+}
+
+// ---------------------------------------------------------------- make it yours: first-launch setup, and Settings → Moods, stars & words
+// rekordbox's 8 colors are fixed; what each means, what the stars mean, the starter words and cue suggestions are yours.
+function openSetup(first) {
+  const m = document.createElement('div'); m.className = 'modal'; m.id = 'setupdlg';
+  const st = L.settings || {};
+  const f = {moods:L.moods.map((x) => ({n:x.n, mood:x.mood, desc:x.desc, hex:x.hex, color:x.color})), stars:{...STAR_DESC}, vibes:[...L.vibes].join(', '),
+             cue:(st.cueRule || 'smart-best') === 'off' ? 'off' : 'on', discogs:st.discogsToken || ''};
+  const inp = 'height:30px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;min-width:0';
+  m.innerHTML = `<div class="dlg" role="dialog" aria-labelledby="setuph" style="max-width:720px"><div class="hd"><h2 id="setuph">${first ? 'Welcome to DJ Library' : 'Moods, stars & words'}</h2>
+    <div class="help">${first ? 'Make it yours. Everything here can be changed later in Settings. Nothing is written to rekordbox.' : 'What your moods, stars and starter words mean. Nothing is written to rekordbox until you tag tracks.'}</div></div>
+    <div class="sec"><div class="navh" style="padding:0 0 6px">Moods <span class="help" style="text-transform:none;letter-spacing:0">rekordbox's 8 colors, keys 1–8. Name each one for how you use it.</span></div>
+      <div class="sgrid">${f.moods.map((x) => `<span class="sw" style="background:${x.hex}" title="${esc(x.color)}">${x.n}</span><input data-mn="${x.n}" value="${esc(x.mood)}" placeholder="${esc(x.color)}" aria-label="${esc(x.color)} mood name" style="${inp}"><input data-md="${x.n}" value="${esc(x.desc)}" placeholder="What it means (optional)" aria-label="${esc(x.color)} description" style="${inp}">`).join('')}</div></div>
+    <div class="sec"><div class="navh" style="padding:0 0 6px">Stars</div>
+      <div class="sgrid s2">${[1, 3, 5].map((n) => `<span class="s" style="color:#F5D33B">${'★'.repeat(n)}</span><input data-sn="${n}" value="${esc(f.stars[n] || '')}" aria-label="${n} stars mean" style="${inp}">`).join('')}</div></div>
+    <div class="sec"><div class="navh" style="padding:0 0 6px">Starter words <span class="help" style="text-transform:none;letter-spacing:0">suggested for comments before you've used any (comma separated)</span></div>
+      <textarea id="svibes" rows="2" style="width:100%;box-sizing:border-box;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:6px 8px;font:inherit">${esc(f.vibes)}</textarea></div>
+    <div class="sec"><div class="krow"><span>Suggested hot cues A–D<div class="help">On the drops the app finds (B on a drop, D on the big drop, A and C 32 bars before). Off: only the ▲ drop markers.</div></span><span class="kkeys"><button class="stog" data-scue="on" aria-pressed="${f.cue === 'on'}">On</button><button class="stog" data-scue="off" aria-pressed="${f.cue === 'off'}">Off</button></span></div>
+      <div class="krow"><span>Discogs token <span class="help">(optional, for 🔍 genre lookup)</span><div class="help">discogs.com → Settings → Developers → Generate new token</div></span><span class="kkeys"><input id="sdiscogs" value="${esc(f.discogs)}" placeholder="paste it here" style="${inp};width:220px"></span></div></div>
+    <div class="ft">${first ? '<button class="btn" id="sskip">Skip for now</button>' : '<button class="btn" id="sskip">Cancel</button>'}<span style="flex:1"></span>${first ? '' : '<button class="kx" id="sreset" title="Put back the original moods, stars and words">Reset to defaults</button>'}<button class="btn primary" id="ssave">${first ? 'Start' : 'Save'}</button></div></div>`;
+  document.body.appendChild(m);
+  const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
+  const key = (e) => { if (e.key === 'Escape' && document.querySelectorAll('.modal').length === 1) { e.preventDefault(); e.stopPropagation(); m.querySelector('#sskip').click(); } };
+  document.addEventListener('keydown', key, true);
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.scue) { f.cue = b.dataset.scue; m.querySelectorAll('[data-scue]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.scue === f.cue))); }
+    else if (b.id === 'sskip') { if (first) await saveSettings({setupDone:true}); close(); }
+    else if (b.id === 'sreset') { if (!(await ask('Put back the original mood names, stars and starter words?', {ok:'Reset'}))) return; await saveSettings({moods:[], stars:{}, vibes:[]}); close(); await load(); toast('Back to the defaults'); }
+    else if (b.id === 'ssave') {
+      const moods = f.moods.map((x) => ({n:x.n, mood:m.querySelector(`[data-mn="${x.n}"]`).value.trim() || x.color, desc:m.querySelector(`[data-md="${x.n}"]`).value.trim()}));
+      const stars = Object.fromEntries([1, 3, 5].map((n) => [String(n), m.querySelector(`[data-sn="${n}"]`).value.trim()]));
+      const vibes = $('#svibes').value.split(/[,\n]/).map((x) => x.trim()).filter(Boolean);
+      const cueRule = f.cue === 'off' ? 'off' : ((st.cueRule && st.cueRule !== 'off') ? st.cueRule : 'smart-best');
+      const ruleChanged = cueRule !== (st.cueRule || 'smart-best');
+      await saveSettings({moods, stars, vibes, cueRule, discogsToken:$('#sdiscogs').value.trim(), setupDone:true});
+      close(); await load();
+      if (ruleChanged && typeof WAVES !== 'undefined') { WAVES.clear(); SOVR.clear(); const id = waveId; waveId = null; W = null; if (id) showWave(id); }
+      toast(first ? 'All set. Have fun' : 'Saved');
+    }
+  });
+  setTimeout(() => (m.querySelector('[data-mn="1"]') || m.querySelector('#ssave')).focus(), 50);
 }
 function setStatus(s) {
   $('#pcount').textContent = s.pending;
@@ -2237,7 +2286,7 @@ act('search', 'Navigate', 'Search', ['/'], () => $('#q').focus());
 act('sidebar', 'Navigate', 'Show / hide playlists (small window)', ['Shift+G'], () => document.body.classList.toggle('navopen'));
 act('undo', 'Navigate', 'Undo', ['Cmd+Z', 'Ctrl+Z'], undo);
 act('sync', 'Navigate', 'Open Sync', [], openSync);
-for (let n = 1; n <= 8; n++) act('mood' + n, 'Mood & stars', 'Mood: ' + ['Romantic','Aggro','Groovy','Poppy','Organic','Fresh','Moody','Dark'][n - 1], [String(n)], () => setMood(n));
+for (let n = 1; n <= 8; n++) act('mood' + n, 'Mood & stars', 'Mood ' + n, [String(n)], () => setMood(n));   // named after your moods on load
 act('mood0', 'Mood & stars', 'Clear mood', ['0'], () => setMood(0));
 for (const n of [1, 3, 5]) act('stars' + n, 'Mood & stars', 'Stars: ' + '★'.repeat(n), ['Shift+' + n], () => setStars(n));
 act('stars0', 'Mood & stars', 'Clear stars', ['Shift+0'], () => setStars(0));
@@ -2308,6 +2357,7 @@ function openSettings() {
   const draw = () => {
     let h = '<div class="hd"><h2 id="sett">Settings</h2><div class="help">Nothing changes until you click Save changes.</div></div>';
     const ws = WS(), caught = allWords().filter((w) => w.n > 0 && ws.hideGenres && genreNames().has(w.word.toLowerCase())).map((w) => w.word);
+    h += `<div class="sec"><div class="krow"><span>Moods, stars & starter words<div class="help">${L.moods.map((x) => `<span style="color:${x.hex}">●</span> ${esc(x.mood)}`).join('  ')}</div></span><span class="kkeys"><button class="stog" id="openmine">Edit…</button></span></div></div>`;
     h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Comment words</div>
       <div class="krow"><span>Rows in the tag panel</span><span class="kkeys">${['top', 'genre', 'recent'].map((r) => `<button class="stog" data-wrow="${r}" aria-pressed="${ws.rows[r]}">${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}</span></div>
       <div class="krow"><span>Hide words that are one of your genre names<div class="help">${caught.length ? 'Hiding now: ' + caught.slice(0, 12).map(esc).join(', ') + (caught.length > 12 ? ' +' + (caught.length - 12) + ' more' : '') : 'None of your comment words is a genre name right now.'}</div></span><span class="kkeys"><button class="stog" id="hidegen" aria-pressed="${ws.hideGenres}">${ws.hideGenres ? 'On' : 'Off'}</button></span></div>
@@ -2315,7 +2365,7 @@ function openSettings() {
     const pr = PLR();
     h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Playback</div>
       <div class="krow"><span>Start new tracks at<div class="help">Your rekordbox cue first, else the suggested one, else the beginning.</div></span><span class="kkeys">${[['start', 'Beginning'], ['A', 'Cue A'], ['B', 'Cue B']].map(([v, l]) => `<button class="stog" data-start="${v}" aria-pressed="${pr.start === v}">${l}</button>`).join('')}</span></div>
-      <div class="krow"><span>Suggested cues<div class="help">Smart: D = the big drop (most energy after the biggest breakdown), C 32 bars before. B = the strongest earlier drop, or the first real one.</div></span><span class="kkeys">${[['smart-best', 'Smart · strongest B'], ['smart-first', 'Smart · first B'], ['classic', 'Classic']].map(([v, l]) => `<button class="stog" data-cuerule="${v}" aria-pressed="${(L.settings.cueRule || 'smart-best') === v}">${l}</button>`).join('')}</span></div>
+      <div class="krow"><span>Suggested cues<div class="help">Smart: D = the big drop (most energy after the biggest breakdown), C 32 bars before. B = the strongest earlier drop, or the first real one.</div></span><span class="kkeys">${[['smart-best', 'Smart · strongest B'], ['smart-first', 'Smart · first B'], ['off', 'Off'], ['classic', 'Classic']].map(([v, l]) => `<button class="stog" data-cuerule="${v}" aria-pressed="${(L.settings.cueRule || 'smart-best') === v}">${l}</button>`).join('')}</span></div>
       <div class="krow" style="align-items:flex-start"><span>Check against your own cues<div class="help">Compares each rule with the B and D cues you set yourself (up to 400 tracks). Read-only.</div><div id="ccres"></div></span><span class="kkeys"><button class="stog" id="cuecheck">Run check</button></span></div>
       <div class="krow"><span>“Recently added” covers the last</span><span class="kkeys"><input id="rdays" type="number" min="1" max="365" value="${L.settings.recentDays || 30}" style="width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> days</span></div></div>`;
     h += '<div class="sec"><div class="help" style="margin:0">Keyboard shortcuts: click a key to change it, × to remove it, + key to add another.</div></div>';
@@ -2392,6 +2442,7 @@ function openSettings() {
   m.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.start) { L.settings.player = {...PLR(), start:b.dataset.start}; dirty = true; return draw(); }
+    if (b.id === 'openmine') { if (dirty) return toast('Save or cancel your other changes first'); m.remove(); document.removeEventListener('keydown', onKey, true); return openSetup(false); }
     if (b.dataset.cuerule) { L.settings.cueRule = b.dataset.cuerule; dirty = true; return draw(); }
     if (b.id === 'cuecheck') {
       b.disabled = true; b.textContent = 'Checking…'; m.querySelector('#ccres').innerHTML = '<div class="help">Reading your analysis files, this can take a minute…</div>';

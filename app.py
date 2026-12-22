@@ -51,6 +51,26 @@ MOODS = [
     {"n": 8, "mood": "Dark", "color": "Purple", "hex": "#A35BFF", "desc": "Mysterious, hypnotic, trippy, minimal, after hours vibes"},
 ]
 VIBES = ["Trippy", "Banger", "Vocals", "Groovy", "Tribal", "Pretty", "Dark", "Vibey", "Dubby"]
+STARS = {"1": "Opener / chill", "3": "Solid groove", "5": "Peak hour"}
+SETTINGS = {}   # the live settings (filled in when the app starts), for the helpers below
+
+
+def moods():
+    """rekordbox's 8 colors are fixed; what each one means (name, description) is yours to set."""
+    mine = {int(m.get("n", 0)): m for m in SETTINGS.get("moods") or [] if isinstance(m, dict)}
+    out = []
+    for m in MOODS:
+        x = mine.get(m["n"]) or {}
+        out.append(dict(m, mood=(x.get("mood") or m["mood"]).strip()[:30], desc=(x.get("desc") if x.get("desc") is not None else m["desc"]).strip()[:200]))
+    return out
+
+
+def vibes():
+    return SETTINGS.get("vibes") or VIBES
+
+
+def stars():
+    return dict(STARS, **{k: v for k, v in (SETTINGS.get("stars") or {}).items() if k in STARS and isinstance(v, str)})
 
 
 # ================================================================ rekordbox access
@@ -252,10 +272,30 @@ def remove_track(db, content):
     db.delete(content)
 
 
+def _recycle_windows(path):
+    """Windows Recycle Bin (recoverable), through the shell's own delete with undo."""
+    import ctypes
+    from ctypes import wintypes
+
+    class SHFILEOPSTRUCTW(ctypes.Structure):
+        _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR), ("pTo", wintypes.LPCWSTR),
+                    ("fFlags", ctypes.c_uint16), ("fAnyOperationsAborted", wintypes.BOOL), ("hNameMappings", ctypes.c_void_p),
+                    ("lpszProgressTitle", wintypes.LPCWSTR)]
+    buf = ctypes.create_unicode_buffer(os.path.abspath(path) + "\0")   # the list ends with two nulls
+    op = SHFILEOPSTRUCTW(None, 3, ctypes.cast(buf, wintypes.LPCWSTR), None, 0x0040 | 0x0010 | 0x0400 | 0x0004, False, None, None)
+    r = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    return "ok" if r == 0 and not op.fAnyOperationsAborted and not os.path.exists(path) else f"Recycle Bin refused it (code {r})"
+
+
 def to_trash(path):
-    """Move a file to the macOS Trash (recoverable; Finder's Put Back works). Returns 'ok' or why not."""
+    """Move a file to the Trash / Recycle Bin (recoverable). Returns 'ok' or why not."""
     if not path or not os.path.exists(path):
         return "file not found"
+    if os.name == "nt":
+        try:
+            return _recycle_windows(path)
+        except Exception as e:
+            return f"couldn't move it to the Recycle Bin ({e})"
     if sys.platform == "darwin":
         esc = path.replace("\\", "\\\\").replace('"', '\\"')
         r = subprocess.run(["osascript", "-e", f'tell application "Finder" to delete (POSIX file "{esc}")'], capture_output=True, text=True, timeout=30)
@@ -264,7 +304,7 @@ def to_trash(path):
         err = r.stderr.strip()
     else:
         err = "not a Mac"
-    trash = Path.home() / ".Trash"   # fallback: move it there ourselves
+    trash = Path.home() / ".Trash" if sys.platform == "darwin" else Path.home() / ".local" / "share" / "Trash" / "files"   # fallback: move it there ourselves
     try:
         trash.mkdir(exist_ok=True)
         dest = trash / os.path.basename(path)
@@ -390,6 +430,18 @@ def lookup_genre(title, artist, token, beatport=True):
         bp = ex.submit(run, beatport_search, title, artist) if beatport else None
         dc = ex.submit(run, discogs_search, title, artist, token) if token else None
         return {"beatport": bp.result() if bp else {}, "discogs": dc.result() if dc else {"needs_token": True}}
+
+
+def open_window(url):
+    """Without the Mac window: open the app in its own app-style window (Edge or Chrome), else a browser tab."""
+    if os.name == "nt":
+        for exe in (r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe", r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe",
+                    r"%ProgramFiles%\Google\Chrome\Application\chrome.exe", r"%LocalAppData%\Google\Chrome\Application\chrome.exe"):
+            exe = os.path.expandvars(exe)
+            if os.path.exists(exe):
+                subprocess.Popen([exe, f"--app={url}", "--window-size=1400,900"])
+                return
+    webbrowser.open(url)
 
 
 def deleted_ids(pl_ops, new_playlists, new_parent, base=()):
@@ -530,7 +582,7 @@ def write_file_tags(path, mood, stars, comment, fields, info=None):
             t.add(POPM(email="Windows Media Player 9 Series", rating=[0, 1, 64, 128, 196, 255][stars], count=0))
     if "color" in fields:
         t.delall("TXXX:MOOD")
-        m = next((x for x in MOODS if x["n"] == mood), None)
+        m = next((x for x in moods() if x["n"] == mood), None)
         if m:
             t.add(TXXX(encoding=3, desc="MOOD", text=f'{m["mood"]} ({m["color"]})'))
     for f, frame in (("title", TIT2), ("artist", TPE1), ("genre", TCON), ("label", TPUB)):
@@ -697,6 +749,10 @@ def suggest_smart(w, b_rule="best", phrase_bars=32):
 
 def suggest_cues(w, phrase_bars=32, rule=None):
     rule = rule or CUE_RULE.get("rule", "smart-best")
+    if rule == "off":   # no suggestions; the ▲ drop markers stay
+        down = w.get("down") or []
+        return {"cues": [], "flags": [], "method": "off",
+                "drops": [{"bar": x["bar"] + 1, "t": x["t"], "score": x["score"]} for x in drop_candidates(w, down)] if len(down) > 8 else []}
     if rule.startswith("smart"):
         r = suggest_smart(w, "first" if rule.endswith("first") else "best", phrase_bars)
         if r.get("cues") or rule == "smart-only":
@@ -831,7 +887,13 @@ class State:
         DATA.mkdir(parents=True, exist_ok=True)
         self.pending = self._load("pending.json", {"tracks": {}, "new_playlists": {}})
         self.pending.setdefault("pl_ops", []); self.pending.setdefault("new_parent", {})
+        had = (DATA / "settings.json").exists()
         self.settings = self._load("settings.json", {"quick": []})
+        if "setupDone" not in self.settings:
+            self.settings["setupDone"] = had
+        self.settings.setdefault("quick", [])
+        SETTINGS.clear(); SETTINGS.update(self.settings)
+        self.settings = SETTINGS   # one dict: the helpers above always see what's saved
         self.tracks, self.playlists, self.loaded_at = {}, [], 0
         self.reload()
 
@@ -1067,12 +1129,34 @@ def file_status(tracks):
         p = t.get("path") or ""
         if not p or os.path.exists(p):
             continue
-        m = re.match(r"/Volumes/([^/]+)/", p)
-        if m and not os.path.isdir("/Volumes/" + m.group(1)):
-            offline[m.group(1)] = offline.get(m.group(1), 0) + 1
+        drive = drive_of(p)
+        if drive and not os.path.isdir(drive[1]):
+            offline[drive[0]] = offline.get(drive[0], 0) + 1
         else:
             missing.append(tid)
     return {"missing": missing, "offline": offline}
+
+
+def drive_of(p):
+    """(name, mount) of the removable drive a path is on, or None: /Volumes/NAME on a Mac, E:\\ on Windows."""
+    m = re.match(r"/Volumes/([^/]+)/", p)
+    if m:
+        return m.group(1), "/Volumes/" + m.group(1)
+    m = re.match(r"([A-Za-z]):[\\/]", p)
+    if m and m.group(1).upper() != (os.environ.get("SystemDrive", "C:")[:1] or "C").upper():
+        return m.group(1).upper() + ":", m.group(1).upper() + ":\\"
+    return None
+
+
+def search_roots():
+    """Your Music folder plus every plugged-in drive."""
+    roots = [str(Path.home() / "Music")]
+    if os.name == "nt":
+        sysd = (os.environ.get("SystemDrive", "C:")[:1] or "C").upper()
+        roots += [f"{c}:\\" for c in "DEFGHIJKLMNOPQRSTUVWXYZ" if c != sysd and os.path.isdir(f"{c}:\\")]
+    else:
+        roots += [str(p) for p in Path("/Volumes").glob("*") if p.is_dir() and not p.is_symlink() and p.name not in ("Macintosh HD", "Recovery")]
+    return roots
 
 
 AUDIO_EXT = {".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a", ".aac", ".alac", ".ogg", ".wma"}
@@ -1081,8 +1165,7 @@ AUDIO_EXT = {".mp3", ".wav", ".aiff", ".aif", ".flac", ".m4a", ".aac", ".alac", 
 def find_missing(tracks, missing_ids, roots=None, limit_s=90):
     """Look for missing tracks' files by name (and size) under ~/Music and every plugged-in drive."""
     start = time.time()
-    roots = roots or [str(Path.home() / "Music")] + [str(p) for p in Path("/Volumes").glob("*")
-                                                    if p.is_dir() and not p.is_symlink() and p.name not in ("Macintosh HD", "Recovery")]
+    roots = roots or search_roots()
     skip = {"Library", ".Trashes", ".Spotlight-V100", ".fseventsd", "node_modules", ".git", "rb_backups", "PIONEER", "Contents"}
     by_name, scanned, cut = {}, 0, False
     for root in roots:
@@ -1168,7 +1251,8 @@ class Handler(BaseHTTPRequestHandler):
                     if parse_qs(u.query).get("reload"):
                         S.reload()
                     self._json({"tracks": [S.view(t) for t in S.tracks], "playlists": S.all_playlists(), "files": file_status(S.tracks),
-                                "moods": MOODS, "vibes": VIBES, "settings": S.settings,
+                                "moods": moods(), "vibes": vibes(), "stars": stars(), "settings": S.settings,
+                                "platform": sys.platform,
                                 "pending": S.pending_count(), "rekordbox_running": rb_running()})
             elif u.path == "/api/status":
                 self._json({"pending": S.pending_count(), "rekordbox_running": rb_running(), "version": VERSION})
@@ -1242,7 +1326,16 @@ class Handler(BaseHTTPRequestHandler):
                         S.settings["player"] = {"shuffle": bool(pl.get("shuffle")), "auto": bool(pl.get("auto", True)), "tag": bool(pl.get("tag")),
                                                 "start": pl.get("start") if pl.get("start") in ("start", "A", "B") else "B",
                                                 "vol": max(0.0, min(1.0, float(pl.get("vol", 1))))}
-                    if b.get("cueRule") in ("classic", "smart-first", "smart-best"):
+                    if isinstance(b.get("moods"), list):
+                        S.settings["moods"] = [{"n": int(m["n"]), "mood": str(m.get("mood") or "")[:30], "desc": str(m.get("desc") or "")[:200]}
+                                               for m in b["moods"] if isinstance(m, dict) and str(m.get("n", "")).isdigit() and 1 <= int(m["n"]) <= 8]
+                    if isinstance(b.get("vibes"), list):
+                        S.settings["vibes"] = [" ".join(str(v).split())[:40] for v in b["vibes"] if str(v).strip()][:40]
+                    if isinstance(b.get("stars"), dict):
+                        S.settings["stars"] = {k: str(v)[:40] for k, v in b["stars"].items() if k in STARS}
+                    if "setupDone" in b:
+                        S.settings["setupDone"] = bool(b["setupDone"])
+                    if b.get("cueRule") in ("classic", "smart-first", "smart-best", "off"):
                         S.settings["cueRule"] = CUE_RULE["rule"] = b["cueRule"]
                     if "relinkTested" in b:
                         S.settings["relinkTested"] = bool(b["relinkTested"])
@@ -1281,10 +1374,13 @@ class Handler(BaseHTTPRequestHandler):
                 elif u.path.startswith("/api/reveal/"):
                     tr = S.tracks.get(unquote(u.path[12:]))
                     problem = file_problem(tr["path"]) if tr else "unknown track"
-                    if not problem and sys.platform != "darwin":
-                        problem = "Show in Finder only works on a Mac"
-                    if not problem:
-                        subprocess.Popen(["open", "-R", tr["path"]])
+                    if not problem:   # Finder / Explorer with the file selected
+                        if sys.platform == "darwin":
+                            subprocess.Popen(["open", "-R", tr["path"]])
+                        elif os.name == "nt":
+                            subprocess.Popen(["explorer", "/select,", os.path.normpath(tr["path"])])
+                        else:
+                            subprocess.Popen(["xdg-open", os.path.dirname(tr["path"])])
                     self._json({"ok": not problem, "problem": problem})
                 elif u.path == "/api/discard":
                     S.discard()
@@ -1350,7 +1446,7 @@ def main():
     url = f"http://localhost:{PORT}"
     print(f"Open {url}   (Ctrl+C to stop)")
     if "--no-browser" not in sys.argv:
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.8, lambda: open_window(url)).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

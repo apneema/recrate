@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (held for the next combined push)
+- **Make it yours**: the first time DJ Library opens on a new install, a setup screen asks what each of rekordbox's 8 mood colors means to you (name + description), what 1 / 3 / 5 stars mean, your starter comment words, whether to suggest hot cues, and (optionally) a Discogs token. Change any of it later in Settings → Moods, stars & starter words → Edit…, or Reset to defaults. Mood names show everywhere: the panel, sidebar, keyboard shortcuts and the mood written into the MP3. Existing installs skip the setup and keep today's names.
+- Suggested cues can be turned **Off** (the ▲ drop markers stay).
+- **Windows**: start with *DJ Library (Windows).bat* (opens in an Edge/Chrome app window). Deleting a song moves it to the Recycle Bin, *Show in Explorer* selects the file, tracks on an unplugged drive (D:, E:…) show as offline instead of missing, and *Find them on this computer* searches your Music folder and every plugged-in drive.
+- A blank or damaged settings file no longer stops the app from loading.
+
 ## 1.30.0 (Dec 20, 2026)
 - **▲ Drop markers** on the waveform: every drop DJ Library found gets a ▲ along the bottom. Hover shows “Drop · bar 92 · 2:53”; click it for a menu to put cue A–D exactly there (or play from it).
 - **Cues snap to the bar**, and to the start of a phrase (every 8 bars, rekordbox's phrases, the drops) when you're within a bar of one, whether you set them at the playhead, from the right-click menu or by dragging. Drag with ⇧ for any bar, ⌥ for any beat. ‹ › nudges still move exactly 1 bar (⇧ 8).

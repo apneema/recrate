@@ -29,6 +29,14 @@ A fast tagging app for a **rekordbox** library on the Mac. Set mood colours, ene
 6. **First launch**: right-click the app → **Open** → Open (it isn't signed by Apple, so macOS asks once). It then builds its window, which takes about 30 seconds, and opens.
 7. If your music is on an external drive and a track won't play, allow access: **System Settings → Privacy & Security → Files and Folders → DJ Library → Removable Volumes**.
 
+## Windows
+
+1. Install **Python 3.11 or newer** from python.org. On the first screen, tick **Add python.exe to PATH**.
+2. Download this repo (green **Code** button → Download ZIP) and unzip it somewhere, e.g. `Music\djlib`.
+3. Double-click **DJ Library (Windows).bat**. The first time it installs what it needs (a minute), then opens DJ Library in its own window (Edge or Chrome).
+
+Works with rekordbox 6 and 7. What's Mac-only for now: the native app window and the hidden-tab Beatport lookup (on Windows, Beatport may block lookups; Discogs works).
+
 ## Every day
 
 Open **DJ Library** from the Dock. Tag. When you're done, **quit rekordbox** and press **Sync to rekordbox**. Open rekordbox to see the changes, and export to USB as usual.
