@@ -28,6 +28,8 @@ except ImportError:
     sys.exit("pyrekordbox 0.5+ is missing. Run:  python3.13 -m pip install pyrekordbox mutagen")
 from sqlalchemy import text
 
+import grab as G
+
 HERE = Path(__file__).resolve().parent
 DATA = Path(os.environ.get("DJLIB_DATA", HERE / "data"))
 BACKUPS = Path(os.environ.get("DJLIB_BACKUPS", Path.home() / "Music" / "rb_backups"))
@@ -430,6 +432,112 @@ def lookup_genre(title, artist, token, beatport=True):
         bp = ex.submit(run, beatport_search, title, artist) if beatport else None
         dc = ex.submit(run, discogs_search, title, artist, token) if token else None
         return {"beatport": bp.result() if bp else {}, "discogs": dc.result() if dc else {"needs_token": True}}
+
+
+def grab_post(S, path, b):
+    g = S.grab
+    if path == "/api/grab/now":   # the hotkey, or "Grab what's playing"
+        try:
+            return g.grab_now()
+        except Exception as e:
+            G.notify("DJ Grab", str(e)[:120])
+            return {"ok": False, "status": "error", "text": str(e)[:200]}
+    if path == "/api/grab/add":   # from the Spotify check
+        n = sum(g.add(x.get("artist", ""), x.get("title", ""), x.get("secs", 0)) for x in b.get("items", []))
+        return {"added": n}
+    if path == "/api/grab/requeue":   # search again: a new line in wanted.txt
+        items = {i["key"]: i for i in g.status()["items"]}
+        n = sum(g.add(items[k]["artist"], items[k]["title"], 0, force=True) for k in b.get("keys", []) if k in items)
+        return {"requeued": n}
+    if path == "/api/grab/remove":
+        return {"removed": g.remove(b.get("keys", []))}
+    if path == "/api/grab/settings":
+        with S.lock:
+            S.settings["grab"] = G.clean_settings(b.get("grab") or {}, S.grab_cfg())
+            S._save("settings.json", S.settings)
+        g.write_config()
+        g._lib = None
+        hotkey_changed(S.grab_cfg()["hotkey"])
+        return {"cfg": S.grab_cfg()}
+    if path == "/api/grab/plugin":   # install / update the Nicotine+ plugin
+        g.write_config()
+        return {"plugin": G.install_plugin(g.dir, DATA / "backups")}
+    if path == "/api/grab/paths":   # do these folders exist? (for the settings fields)
+        return {p: os.path.isdir(os.path.expanduser(p)) for p in b.get("paths", [])[:30]}
+    if path == "/api/spotify/check":
+        tracks = G.load_spotify(b.get("text", ""), b.get("name", ""))
+        if not tracks:
+            return {"error": "No songs found in that file. Use an Exportify CSV or Spotify's YourLibrary.json."}
+        r = g.check(tracks)
+        r["counts"] = {k: sum(1 for x in r["rows"] if x["status"] == k) for k in ("have", "maybe", "missing")}
+        return r
+    return {"error": "unknown"}
+
+
+HOTKEY = {"combo": None, "thread": None}
+
+
+def hotkey_changed(combo):
+    """Windows: the server itself listens for the hotkey. On a Mac the app window does it (it asks for the combo)."""
+    HOTKEY["combo"] = combo
+    if os.name == "nt" and HOTKEY.get("thread_id"):
+        import ctypes
+        ctypes.windll.user32.PostThreadMessageW(HOTKEY["thread_id"], 0x8001, 0, 0)   # re-register
+
+
+def start_windows_hotkey(S):
+    if os.name != "nt":
+        return
+    import ctypes
+    from ctypes import wintypes
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    VK = {**{c: ord(c) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}, **{f"F{i}": 0x6F + i for i in range(1, 13)}}
+
+    def parse(combo):
+        mods, key = 0x4000, None   # MOD_NOREPEAT
+        for part in (combo or "").replace(" ", "").split("+"):
+            p = part.lower()
+            if p in ("ctrl", "control", "cmd"):
+                mods |= 0x2
+            elif p in ("opt", "alt", "option"):
+                mods |= 0x1
+            elif p == "shift":
+                mods |= 0x4
+            elif p in ("win", "super"):
+                mods |= 0x8
+            else:
+                key = VK.get(part.upper())
+        return mods, key
+
+    def loop():
+        HOTKEY["thread_id"] = kernel32.GetCurrentThreadId()
+        msg = wintypes.MSG()
+        registered = False
+
+        def register():
+            nonlocal registered
+            if registered:
+                user32.UnregisterHotKey(None, 1)
+            mods, key = parse(HOTKEY["combo"])
+            registered = bool(key) and bool(user32.RegisterHotKey(None, 1, mods, key))
+        register()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            if msg.message == 0x0312:      # WM_HOTKEY
+                threading.Thread(target=lambda: grab_post(S, "/api/grab/now", {}), daemon=True).start()
+            elif msg.message == 0x8001:    # the combo changed in Settings
+                register()
+    HOTKEY["combo"] = S.grab_cfg()["hotkey"]
+    threading.Thread(target=loop, daemon=True).start()
+
+
+def seed_cache(data):
+    """First run: reuse the original have.py's tag cache, so the first check doesn't re-read every file."""
+    mine, old = Path(data) / "grab_libcache.json", G.LEGACY / ".libcache.json"
+    if not mine.exists() and old.exists():
+        try:
+            shutil.copy2(old, mine)
+        except OSError:
+            pass
 
 
 def open_window(url):
@@ -892,10 +1000,20 @@ class State:
         if "setupDone" not in self.settings:
             self.settings["setupDone"] = had
         self.settings.setdefault("quick", [])
+        self.grab = G.Grab(self.grab_cfg, DATA, self.collection)
+        seed_cache(DATA)
         SETTINGS.clear(); SETTINGS.update(self.settings)
         self.settings = SETTINGS   # one dict: the helpers above always see what's saved
         self.tracks, self.playlists, self.loaded_at = {}, [], 0
         self.reload()
+
+    def grab_cfg(self):
+        """Grab settings: yours over the defaults (which pick up an existing ~/Music/Scripts/dj_grab)."""
+        return G.clean_settings(self.settings.get("grab") or {}, G.defaults(DATA))
+
+    def collection(self):
+        """rekordbox's collection, for "do I already have it?": (id, artist, title, path)."""
+        return [(tid, t.get("artist", ""), t.get("title", ""), t.get("path", "")) for tid, t in list(self.tracks.items())]
 
     def _load(self, name, default):
         try:
@@ -1252,6 +1370,7 @@ class Handler(BaseHTTPRequestHandler):
                         S.reload()
                     self._json({"tracks": [S.view(t) for t in S.tracks], "playlists": S.all_playlists(), "files": file_status(S.tracks),
                                 "moods": moods(), "vibes": vibes(), "stars": stars(), "settings": S.settings,
+                                "grabHotkey": S.grab_cfg()["hotkey"],
                                 "platform": sys.platform,
                                 "pending": S.pending_count(), "rekordbox_running": rb_running()})
             elif u.path == "/api/status":
@@ -1259,6 +1378,9 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/sync/preview":
                 with S.lock:
                     self._json(S.preview())
+            elif u.path == "/api/grab":   # slow-ish (checks your folders), so outside the lock
+                st = S.grab.status()
+                return self._json(dict(st, cfg=S.grab_cfg(), plugin=G.plugin_status(), last=S.grab.last, platform=sys.platform))
             elif u.path.startswith("/api/lookup/"):   # 🔍: Beatport + Discogs for one track (outside the lock: it waits on the internet)
                 with S.lock:
                     v = S.view(unquote(u.path[12:])) if unquote(u.path[12:]) in S.tracks else None
@@ -1296,12 +1418,19 @@ class Handler(BaseHTTPRequestHandler):
             b = self._body()
             if u.path == "/api/cuecheck":   # slow (reads analysis files), so outside the lock
                 return self._json(cue_check(S.tracks, int(b.get("limit", 400))))
+            if u.path.startswith("/api/grab/") or u.path == "/api/spotify/check":
+                return self._json(grab_post(S, u.path, b))
             if u.path == "/api/findmissing":   # slow (walks your folders), so outside the lock
                 ids = [str(x) for x in b.get("ids", [])] or file_status(S.tracks)["missing"]
                 return self._json(find_missing(S.tracks, ids, b.get("roots") or None))
             with S.lock:
                 if u.path == "/api/edit":
                     self._json({"tracks": S.edit(b.get("edits", [])), "pending": S.pending_count()})
+                elif u.path == "/api/spotify/playlist":   # Spotify check → a rekordbox playlist of the songs you have
+                    ids = [str(x) for x in b.get("ids", []) if str(x) in S.tracks]
+                    tmp = S.new_playlist(b.get("name", "") or "Spotify", b.get("parent"))
+                    tracks = S.edit([{"id": i, "field": "pl:" + tmp, "value": True} for i in dict.fromkeys(ids)])
+                    self._json({"id": tmp, "playlists": S.all_playlists(), "tracks": tracks, "pending": S.pending_count()})
                 elif u.path == "/api/playlist/new":
                     tmp = S.new_playlist(b.get("name", ""), b.get("parent"))
                     self._json({"id": tmp, "playlists": S.all_playlists()})
@@ -1442,6 +1571,11 @@ def main():
     CUE_RULE["rule"] = Handler.state.settings.get("cueRule", "smart-best")
     print(f"{len(Handler.state.tracks):,} tracks, {len(Handler.state.playlists)} playlists, "
           f"{Handler.state.pending_count()} pending edits.")
+    try:
+        Handler.state.grab.write_config()   # so the Nicotine+ plugin has current rules
+    except OSError:
+        pass
+    start_windows_hotkey(Handler.state)
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"
     print(f"Open {url}   (Ctrl+C to stop)")

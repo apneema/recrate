@@ -1,0 +1,4 @@
+Version = "2026-12-22r1"
+Authors = ["Dreez"]
+Name = "DJ Grab"
+Description = "Searches every song you grab in DJ Library (Spotify hotkey or Spotify check), and can auto-download the best match. Its settings are in DJ Library → Settings → Grab. Installed and updated by DJ Library."

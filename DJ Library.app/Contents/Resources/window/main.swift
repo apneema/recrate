@@ -1,9 +1,60 @@
 // DJ Library's own Mac window: a WebKit view onto the local app, so it shows up as "DJ Library"
 // in the Dock and Cmd+Tab. The launcher builds this once per Mac (and again when this file changes).
 import Cocoa
+import Carbon
 import WebKit
 
 let appURL = URL(string: ProcessInfo.processInfo.environment["DJLIB_URL"] ?? "http://127.0.0.1:8765")!
+
+// Grab's global hotkey: works while DJ Library is open, even in the background. macOS's own hotkey
+// registration, so no Accessibility permission is needed. The page tells us the combo ("Ctrl+Opt+S").
+final class GrabHotkey {
+    static var current: GrabHotkey?
+    var ref: EventHotKeyRef?
+    var handlerInstalled = false
+    let onPress: () -> Void
+
+    init(onPress: @escaping () -> Void) { self.onPress = onPress }
+
+    func set(_ combo: String) -> Bool {
+        if let r = ref { UnregisterEventHotKey(r); ref = nil }
+        guard let key = GrabHotkey.parse(combo) else { return false }
+        if !handlerInstalled {
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            InstallEventHandler(GetApplicationEventTarget(), { (_, _, _) -> OSStatus in
+                DispatchQueue.main.async { GrabHotkey.current?.onPress() }
+                return noErr
+            }, 1, &spec, nil, nil)
+            handlerInstalled = true
+        }
+        GrabHotkey.current = self
+        let id = EventHotKeyID(signature: OSType(0x444A4C42), id: 1)
+        return RegisterEventHotKey(key.0, key.1, id, GetApplicationEventTarget(), 0, &ref) == noErr
+    }
+
+    static func parse(_ combo: String) -> (UInt32, UInt32)? {
+        let keys: [String: UInt32] = [
+            "a": 0x00, "s": 0x01, "d": 0x02, "f": 0x03, "h": 0x04, "g": 0x05, "z": 0x06, "x": 0x07, "c": 0x08, "v": 0x09,
+            "b": 0x0B, "q": 0x0C, "w": 0x0D, "e": 0x0E, "r": 0x0F, "y": 0x10, "t": 0x11, "1": 0x12, "2": 0x13, "3": 0x14,
+            "4": 0x15, "6": 0x16, "5": 0x17, "9": 0x19, "7": 0x1A, "8": 0x1C, "0": 0x1D, "o": 0x1F, "u": 0x20, "i": 0x22,
+            "p": 0x23, "l": 0x25, "j": 0x26, "k": 0x28, "n": 0x2D, "m": 0x2E,
+            "f1": 0x7A, "f2": 0x78, "f3": 0x63, "f4": 0x76, "f5": 0x60, "f6": 0x61, "f7": 0x62, "f8": 0x64,
+            "f9": 0x65, "f10": 0x6D, "f11": 0x67, "f12": 0x6F]
+        var mods: UInt32 = 0
+        var code: UInt32? = nil
+        for part in combo.split(separator: "+").map({ $0.trimmingCharacters(in: .whitespaces).lowercased() }) {
+            switch part {
+            case "ctrl", "control": mods |= UInt32(controlKey)
+            case "opt", "alt", "option": mods |= UInt32(optionKey)
+            case "shift": mods |= UInt32(shiftKey)
+            case "cmd", "command": mods |= UInt32(cmdKey)
+            default: code = keys[part]
+            }
+        }
+        guard let c = code, mods != 0 else { return nil }
+        return (c, mods)
+    }
+}
 
 // Beatport lookups (🔍): a hidden tab running the same engine as Safari, so Beatport's bot check sees a
 // normal visit. It opens beatport.com/search, reads the results data built into the page, and hands it
@@ -117,6 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     var retries = 0
     var serverStopped = false
     var beatport: BeatportTab!
+    var hotkey: GrabHotkey!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
@@ -124,9 +176,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(self, name: "djlib")
         // tells the page this window can do Beatport lookups itself
-        config.userContentController.addUserScript(WKUserScript(source: "window.__djlibNative = {beatport: 1};",
+        config.userContentController.addUserScript(WKUserScript(source: "window.__djlibNative = {beatport: 1, hotkey: 1};",
                                                                 injectionTime: .atDocumentStart, forMainFrameOnly: true))
         beatport = BeatportTab(finish: { [weak self] id, result in self?.sendBeatport(id: id, result: result) })
+        hotkey = GrabHotkey(onPress: { [weak self] in self?.grabNow() })
         web = WKWebView(frame: NSRect(x: 0, y: 0, width: 1440, height: 900), configuration: config)
         web.uiDelegate = self
         web.navigationDelegate = self
@@ -220,8 +273,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                 beatport.lookup(id: id, query: q)
             } else if d["bpShow"] != nil {
                 beatport.show()
+            } else if let combo = d["hotkey"] as? String {
+                let ok = hotkey.set(combo)
+                web.evaluateJavaScript("window.__hotkeyResult && window.__hotkeyResult(" + (ok ? "true" : "false") + ")", completionHandler: nil)
             }
         }
+    }
+
+    // the hotkey: the server reads Spotify, checks your library, adds the song and shows a notification
+    func grabNow() {
+        var req = URLRequest(url: appURL.appendingPathComponent("api/grab/now"))
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = "{}".data(using: .utf8)
+        URLSession.shared.dataTask(with: req) { [weak self] _, _, _ in
+            DispatchQueue.main.async { self?.web.evaluateJavaScript("window.__grabbed && window.__grabbed()", completionHandler: nil) }
+        }.resume()
     }
 
     func sendBeatport(id: String, result: [String: Any]) {

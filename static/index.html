@@ -119,6 +119,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #cdrop input[type=text],#cdrop input[type=number]{width:100%;box-sizing:border-box;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px}
 #cdrop .frow{flex-wrap:wrap;margin-top:6px}
 .kbps.low{color:#E0B341}
+.grow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.grow .gmain{flex:1;min-width:0}.grow .gt{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow .gm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grow .gic{width:18px;text-align:center;font-weight:700}.grow .gact{display:flex;gap:2px;opacity:.55}.grow:hover .gact{opacity:1}
+.drop{display:block;border:1.5px dashed #3A3F4A;border-radius:10px;padding:34px 20px;text-align:center;cursor:pointer}.drop:hover,.drop.over{border-color:var(--text);background:var(--field)}
 .sgrid{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,2fr);gap:6px 8px;align-items:center}.sgrid.s2{grid-template-columns:70px minmax(0,1fr)}
 .sgrid .sw{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font:600 11px "JetBrains Mono",ui-monospace,Menlo,monospace;color:#0E0F12}
 @media (max-width:640px){.sgrid{grid-template-columns:28px minmax(0,1fr)}.sgrid input[data-md]{grid-column:2}}
@@ -423,7 +426,127 @@ async function load(reload) {
   if (L.stars) STAR_DESC = Object.fromEntries(Object.entries(L.stars).map(([k, v]) => [+k, v]));
   for (const a of ACTIONS) { const m = /^mood(\d)$/.exec(a.id); if (m) a.label = 'Mood: ' + ((moodOf(+m[1]) || {}).mood || m[1]); }
   renderNav(); refilter(); paintChips(); renderPanel(); paintToggles(); audio.volume = PLR().vol; $('#vol').value = PLR().vol;
+  registerHotkey(L.grabHotkey); if (!GRABN) grabCount();
   if (L.settings && L.settings.setupDone === false && !$('#setupdlg')) openSetup(true);   // first launch
+}
+
+// ---------------------------------------------------------------- Grab: Spotify → wanted list → Nicotine+ (DJ Grab plugin)
+let GRABN = 0;   // songs on the list you don't have yet (sidebar count)
+const prettyCombo = (c) => (c || '').replace(/Cmd\+/g, '⌘').replace(/Ctrl\+/g, '⌃').replace(/Opt\+/g, '⌥').replace(/Shift\+/g, '⇧');
+const GST = {waiting:['…', 'Waiting for Nicotine+', '#8A909C'], searched:['⌕', 'Searched, not downloaded yet', '#4A7BFF'], nomatch:['?', 'Auto-download found no match: pick one in Nicotine+', '#E0B341'],
+  downloading:['↓', 'Downloading', '#2DD4D9'], maybe:['≈', 'Maybe in your library: a close match', '#E0B341'], have:['✓', 'In your library', '#3CCB5A']};
+const nativeHotkey = () => !!(window.__djlibNative && window.__djlibNative.hotkey && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.djlib);
+function registerHotkey(combo) { if (nativeHotkey() && combo) window.webkit.messageHandlers.djlib.postMessage({hotkey:combo}); }
+window.__hotkeyResult = (ok) => { if (!ok) toast(`Couldn't use ${prettyCombo(L.grabHotkey)} for Grab: another app has it. Pick another in Settings → Grab.`); };
+window.__grabbed = async () => { try { const r = await api('/api/grab'); GRABN = r.items.filter((x) => x.status !== 'have').length; renderNav(); if (r.last && Date.now() / 1000 - r.last.at < 10) toast(r.last.text); if (GRAB_REDRAW) GRAB_REDRAW(r); } catch (e) {} };
+let GRAB_REDRAW = null;
+async function grabCount() { try { const r = await api('/api/grab'); GRABN = r.items.filter((x) => x.status !== 'have').length; renderNav(); } catch (e) {} }
+function openGrab() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div class="dlg" role="dialog" aria-labelledby="grabh" style="max-width:900px"></div>'; document.body.appendChild(m);
+  let R = null, show = 'get', q = '', timer = null;
+  const close = () => { clearInterval(timer); GRAB_REDRAW = null; m.remove(); document.removeEventListener('keydown', key, true); grabCount(); };
+  const key = (e) => { if (e.key === 'Escape' && document.querySelectorAll('.modal').length === 1) { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', key, true);
+  const refresh = async () => { try { R = await api('/api/grab'); GRABN = R.items.filter((x) => x.status !== 'have').length; draw(); } catch (e) {} };
+  GRAB_REDRAW = (r) => { R = r; draw(); };
+  const draw = () => {
+    const sc = m.querySelector('.sec.glist'), top0 = sc ? sc.scrollTop : 0;
+    let h = `<div class="hd"><h2 id="grabh">Grab list</h2><div class="help">Press <b>${esc(prettyCombo(R ? R.cfg.hotkey : L.grabHotkey))}</b> while a song plays on Spotify${nativeHotkey() || (R && R.platform === 'win32') ? '' : ' (the hotkey works in the DJ Library window or on Windows)'}: it checks your library, then Nicotine+ searches it. Songs land here until they're in your download folder or library.</div></div>`;
+    if (!R) { m.querySelector('.dlg').innerHTML = h + '<div class="sec"><div class="help">Checking your folders…</div></div>'; return; }
+    const items = R.items, toGet = items.filter((x) => x.status !== 'have');
+    const shown = items.filter((x) => (show === 'all' || (show === 'have' ? x.status === 'have' : x.status !== 'have')) && (!q || looseHas(x.artist + ' ' + x.title, q)));
+    const pl = R.plugin;
+    h += `<div class="sec" style="padding-bottom:8px"><div class="frow" style="gap:8px;flex-wrap:wrap"><button class="btn primary" id="grabnow">Grab what's playing</button>
+      <span class="frow" style="gap:4px">${[['get', `To get (${toGet.length})`], ['have', `Have (${items.length - toGet.length})`], ['all', `All (${items.length})`]].map(([k, l]) => `<button class="stog" data-gshow="${k}" aria-pressed="${show === k}">${l}</button>`).join('')}</span>
+      <input id="gq" placeholder="Filter…" value="${esc(q)}" style="flex:1;min-width:120px;height:30px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"></div>
+      ${R.offline && R.offline.length ? `<div class="help" style="color:#E0B341;margin-top:6px">Not connected: ${R.offline.map(esc).join(', ')}. Songs you moved there may show as not found.</div>` : ''}
+      ${!pl.installed ? `<div class="help" style="margin-top:6px;color:#E0B341">The Nicotine+ plugin isn't installed, so nothing gets searched yet. <button class="golink" id="gplug">Install it</button></div>` : !pl.uptodate ? `<div class="help" style="margin-top:6px">A newer Nicotine+ plugin is ready. <button class="golink" id="gplug">Update it</button> (then restart Nicotine+)</div>` : ''}</div>`;
+    h += `<div class="sec glist" style="max-height:56vh;overflow:auto;padding-top:0">`;
+    if (!shown.length) h += `<div class="help" style="padding:12px 0">${items.length ? 'Nothing here.' : 'Nothing grabbed yet. Play a song on Spotify and press the hotkey, or use Spotify check to grab a whole playlist.'}</div>`;
+    for (const x of shown.slice(0, 500)) {
+      const [ic, why, col] = GST[x.status] || ['·', x.status, '#8A909C'];
+      const file = x.file ? x.file.split(/[\\/]/).pop() : '';
+      h += `<div class="grow"><span class="gic" style="color:${col}" title="${esc(why)}">${ic}</span><div class="gmain"><div class="gt">${esc(x.artist)} – ${esc(x.title)}</div>
+        <div class="help gm">${esc(why)}${file ? ' · ' + esc(file) + (x.inCollection ? ' (in rekordbox)' : '') : ''} · grabbed ${esc(x.when.slice(0, 16))}${x.grabs > 1 ? ' · ' + x.grabs + '×' : ''}</div></div>
+        <span class="gact">${x.status !== 'have' ? `<button class="kx" data-greq="${esc(x.key)}" title="Search it again in Nicotine+">↻ Again</button>` : ''}<button class="kx" data-gcopy="${esc(x.artist + ' - ' + x.title)}" title="Copy “Artist - Title”">Copy</button><button class="kx" data-grm="${esc(x.key)}" title="Take it off the list" aria-label="Remove">✕</button></span></div>`;
+    }
+    h += `</div><div class="ft"><span class="help">Nicotine+ plugin: ${pl.installed ? (pl.uptodate ? 'installed ✓' : 'update available') : (pl.nicotine ? 'not installed' : 'Nicotine+ not found')} · rules in Settings → Grab</span><span style="flex:1"></span>
+      ${toGet.filter((x) => ['searched', 'nomatch'].includes(x.status)).length ? `<button class="btn" id="greqall">Search the ${toGet.filter((x) => ['searched', 'nomatch'].includes(x.status)).length} not found again</button>` : ''}
+      ${items.filter((x) => x.status === 'have').length ? `<button class="btn" id="grmhave">Clear the ${items.filter((x) => x.status === 'have').length} you have</button>` : ''}<button class="btn" id="gclose">Close</button></div>`;
+    m.querySelector('.dlg').innerHTML = h;
+    const sc2 = m.querySelector('.sec.glist'); if (sc2) sc2.scrollTop = top0;
+    const f = m.querySelector('#gq'); if (f && q) { f.focus(); f.setSelectionRange(q.length, q.length); }
+  };
+  m.addEventListener('input', (e) => { if (e.target.id === 'gq') { q = e.target.value; draw(); } });
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'gclose') return close();
+    if (b.id === 'grabnow') { const r = await api('/api/grab/now', {}); toast(r.text || 'Done'); return refresh(); }
+    if (b.dataset.gshow) { show = b.dataset.gshow; return draw(); }
+    if (b.dataset.greq) { await api('/api/grab/requeue', {keys:[b.dataset.greq]}); toast('Nicotine+ will search it again'); return refresh(); }
+    if (b.dataset.grm) { await api('/api/grab/remove', {keys:[b.dataset.grm]}); return refresh(); }
+    if (b.dataset.gcopy) { try { await navigator.clipboard.writeText(b.dataset.gcopy); toast('Copied'); } catch (_) { toast(b.dataset.gcopy); } return; }
+    if (b.id === 'greqall') { const ks = R.items.filter((x) => ['searched', 'nomatch'].includes(x.status)).map((x) => x.key); await api('/api/grab/requeue', {keys:ks}); toast(`Searching ${ks.length} again`); return refresh(); }
+    if (b.id === 'grmhave') { const ks = R.items.filter((x) => x.status === 'have').map((x) => x.key); if (!(await ask(`Take the ${ks.length} songs you already have off the list?`, {ok:'Clear them'}))) return; await api('/api/grab/remove', {keys:ks}); return refresh(); }
+    if (b.id === 'gplug') { const r = await api('/api/grab/plugin', {}); toast(r.plugin.installed ? 'Plugin installed. Restart Nicotine+, then turn on DJ Grab in Preferences → Plugins' : 'Couldn’t install it'); return refresh(); }
+  });
+  draw(); refresh(); timer = setInterval(refresh, 5000);
+}
+
+// ---------------------------------------------------------------- Spotify check: a Spotify playlist vs. your library
+function openSpotifyCheck() {
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div class="dlg" role="dialog" aria-labelledby="spoth" style="max-width:900px"></div>'; document.body.appendChild(m);
+  let R = null, name = '', show = 'missing', busy = false, tick = new Set();
+  const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
+  const key = (e) => { if (e.key === 'Escape' && document.querySelectorAll('.modal').length === 1) { e.preventDefault(); close(); } };
+  document.addEventListener('keydown', key, true);
+  const run = async (file) => {
+    busy = true; name = file.name; R = null; draw();
+    try { R = await api('/api/spotify/check', {name:file.name, text:await file.text()}); } catch (e) { R = {error:e.message}; }
+    busy = false; tick = new Set((R.rows || []).map((x, i) => x.status === 'missing' ? i : -1).filter((i) => i >= 0)); show = R.counts && R.counts.missing ? 'missing' : 'have'; draw();
+  };
+  const draw = () => {
+    let h = `<div class="hd"><h2 id="spoth">Spotify check</h2><div class="help">Which songs from a Spotify playlist you already have (rekordbox and your Grab folders), which you don't, and grab the rest in one go.</div></div>`;
+    if (!R && !busy) {
+      h += `<div class="sec"><label class="drop" id="sdrop"><input type="file" id="sfile" accept=".csv,.json" hidden><b>Drop a playlist file here</b>, or click to choose one<div class="help" style="margin-top:6px">Get one at <a class="golink" href="https://exportify.net" target="_blank" rel="noopener">exportify.net ↗</a> (log in with Spotify, Export a playlist or Liked Songs → a .csv). Spotify's own data download (YourLibrary.json) works too.</div></label></div>`;
+    } else if (busy) h += `<div class="sec"><div class="help">Checking ${esc(name)}…</div></div>`;
+    else if (R.error) h += `<div class="sec"><div class="help" style="color:#FF8A80">${esc(R.error)}</div><button class="btn" id="sagain">Try another file</button></div>`;
+    else {
+      const rows = R.rows.map((x, i) => ({...x, i})), c = R.counts, inRb = rows.filter((x) => x.status === 'have' && x.id).length;
+      h += `<div class="sec" style="padding-bottom:8px"><div class="frow" style="gap:6px;flex-wrap:wrap"><b style="margin-right:6px">${esc(name)}</b>${[['missing', `Missing (${c.missing})`], ['maybe', `Maybe (${c.maybe})`], ['have', `Have (${c.have})`]].map(([k, l]) => `<button class="stog" data-sshow="${k}" aria-pressed="${show === k}">${l}</button>`).join('')}<span style="flex:1"></span><button class="kx" id="sagain">Check another</button></div>
+        ${R.offline && R.offline.length ? `<div class="help" style="color:#E0B341;margin-top:6px">Not connected: ${R.offline.map(esc).join(', ')}. Songs there may show as missing.</div>` : ''}</div><div class="sec" style="max-height:52vh;overflow:auto;padding-top:0">`;
+      const list = rows.filter((x) => x.status === show);
+      if (show !== 'have' && list.length) h += `<label class="frow" style="gap:6px;margin:4px 0 6px;font-size:13px"><input type="checkbox" id="stickall" style="width:14px;height:14px;margin:0"${list.every((x) => tick.has(x.i)) ? ' checked' : ''}> Tick all ${list.length}</label>`;
+      for (const x of list.slice(0, 1500)) h += `<div class="grow">${show !== 'have' ? `<input type="checkbox" data-stick="${x.i}"${tick.has(x.i) ? ' checked' : ''} aria-label="Grab ${esc(x.title)}">` : `<span class="gic" style="color:#3CCB5A">✓</span>`}<div class="gmain"><div class="gt">${esc(x.artist)} – ${esc(x.title)}</div>${x.match && show !== 'missing' ? `<div class="help gm">${show === 'maybe' ? '≈ ' : ''}${esc(x.match)}${x.id ? ' (in rekordbox)' : x.path ? ' · ' + esc(x.path.split(/[\\/]/).pop()) : ''}</div>` : x.album ? `<div class="help gm">${esc(x.album)}</div>` : ''}</div></div>`;
+      if (!list.length) h += '<div class="help" style="padding:12px 0">Nothing here.</div>';
+      h += `</div><div class="ft"><button class="btn" id="sclose">Close</button><span style="flex:1"></span>
+        ${inRb ? `<button class="btn" id="smakepl" title="A new rekordbox playlist with the ${inRb} songs you have in rekordbox (on Sync)">Make a playlist of the ${inRb} you have</button>` : ''}
+        <button class="btn primary" id="sgrab" ${tick.size ? '' : 'disabled'}>Grab ${tick.size} ticked</button></div>`;
+    }
+    m.querySelector('.dlg').innerHTML = h;
+  };
+  m.addEventListener('change', (e) => {
+    if (e.target.id === 'sfile' && e.target.files[0]) run(e.target.files[0]);
+    else if (e.target.dataset.stick) { const i = +e.target.dataset.stick; e.target.checked ? tick.add(i) : tick.delete(i); draw(); }
+    else if (e.target.id === 'stickall') { R.rows.forEach((x, i) => { if (x.status === show) e.target.checked ? tick.add(i) : tick.delete(i); }); draw(); }
+  });
+  m.addEventListener('dragover', (e) => { e.preventDefault(); const d = m.querySelector('#sdrop'); if (d) d.classList.add('over'); });
+  m.addEventListener('dragleave', () => { const d = m.querySelector('#sdrop'); if (d) d.classList.remove('over'); });
+  m.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) run(f); });
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'sclose') return close();
+    if (b.id === 'sagain') { R = null; tick = new Set(); return draw(); }
+    if (b.dataset.sshow) { show = b.dataset.sshow; return draw(); }
+    if (b.id === 'sgrab') { const items = [...tick].map((i) => R.rows[i]).map((x) => ({artist:x.artist, title:x.title})); const r = await api('/api/grab/add', {items}); toast(`${r.added} added to the Grab list${r.added < items.length ? ` (${items.length - r.added} were already on it)` : ''}. Nicotine+ searches them one by one.`); grabCount(); return; }
+    if (b.id === 'smakepl') { const nm = await ask('Name the new rekordbox playlist', {input:true, ok:'Make it', value:name.replace(/\.(csv|json)$/i, '')}); if (!nm) return;
+      const ids = R.rows.filter((x) => x.status === 'have' && x.id).map((x) => x.id); const r = await api('/api/spotify/playlist', {name:nm, ids});
+      L.playlists = r.playlists; for (const t of r.tracks || []) { const o = byId.get(t.id); if (o) Object.assign(o, t); } $('#pcount').textContent = r.pending; renderNav(); refilter();
+      toast(`Playlist “${nm}” with ${ids.length} songs: created in rekordbox on Sync`); }
+  });
+  draw();
 }
 
 // ---------------------------------------------------------------- make it yours: first-launch setup, and Settings → Moods, stars & words
@@ -443,14 +566,19 @@ function openSetup(first) {
     <div class="sec"><div class="navh" style="padding:0 0 6px">Starter words <span class="help" style="text-transform:none;letter-spacing:0">suggested for comments before you've used any (comma separated)</span></div>
       <textarea id="svibes" rows="2" style="width:100%;box-sizing:border-box;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:6px 8px;font:inherit">${esc(f.vibes)}</textarea></div>
     <div class="sec"><div class="krow"><span>Suggested hot cues A–D<div class="help">On the drops the app finds (B on a drop, D on the big drop, A and C 32 bars before). Off: only the ▲ drop markers.</div></span><span class="kkeys"><button class="stog" data-scue="on" aria-pressed="${f.cue === 'on'}">On</button><button class="stog" data-scue="off" aria-pressed="${f.cue === 'off'}">Off</button></span></div>
+      ${first ? `<div class="krow" style="align-items:flex-start"><span>Grab: Spotify → Nicotine+<div class="help">Where Nicotine+ saves downloads (Nicotine+ → Preferences → Downloads). The hotkey and more are in Settings → Grab.</div></span><span class="kkeys" style="flex-direction:column;align-items:flex-end;gap:6px"><input id="sdl" placeholder="Download folder" spellcheck="false" style="${inp};width:260px"><button class="stog" id="splug">Install the Nicotine+ plugin</button></span></div>` : ''}
       <div class="krow"><span>Discogs token <span class="help">(optional, for 🔍 genre lookup)</span><div class="help">discogs.com → Settings → Developers → Generate new token</div></span><span class="kkeys"><input id="sdiscogs" value="${esc(f.discogs)}" placeholder="paste it here" style="${inp};width:220px"></span></div></div>
     <div class="ft">${first ? '<button class="btn" id="sskip">Skip for now</button>' : '<button class="btn" id="sskip">Cancel</button>'}<span style="flex:1"></span>${first ? '' : '<button class="kx" id="sreset" title="Put back the original moods, stars and words">Reset to defaults</button>'}<button class="btn primary" id="ssave">${first ? 'Start' : 'Save'}</button></div></div>`;
   document.body.appendChild(m);
+  let gcfg = null;
+  if (first) api('/api/grab').then((r) => { gcfg = r.cfg; const i = m.querySelector('#sdl'); if (i && !i.value) i.value = gcfg.downloads; if (r.plugin.installed) { const b = m.querySelector('#splug'); if (b) { b.textContent = 'Plugin installed ✓'; } } if (!r.plugin.nicotine) { const b = m.querySelector('#splug'); if (b) b.textContent = 'Nicotine+ not found'; } }).catch(() => {});
+  const saveGrab = async () => { const i = m.querySelector('#sdl'); if (gcfg && i && i.value.trim() && i.value.trim() !== gcfg.downloads) { gcfg.downloads = i.value.trim(); await api('/api/grab/settings', {grab:gcfg}); } };
   const close = () => { m.remove(); document.removeEventListener('keydown', key, true); };
   const key = (e) => { if (e.key === 'Escape' && document.querySelectorAll('.modal').length === 1) { e.preventDefault(); e.stopPropagation(); m.querySelector('#sskip').click(); } };
   document.addEventListener('keydown', key, true);
   m.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'splug') { await saveGrab(); const r = await api('/api/grab/plugin', {}); b.textContent = r.plugin.installed ? 'Plugin installed ✓' : 'Couldn’t install it'; if (r.plugin.installed) toast('Restart Nicotine+, then turn on DJ Grab in Preferences → Plugins'); return; }
     if (b.dataset.scue) { f.cue = b.dataset.scue; m.querySelectorAll('[data-scue]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.scue === f.cue))); }
     else if (b.id === 'sskip') { if (first) await saveSettings({setupDone:true}); close(); }
     else if (b.id === 'sreset') { if (!(await ask('Put back the original mood names, stars and starter words?', {ok:'Reset'}))) return; await saveSettings({moods:[], stars:{}, vibes:[]}); close(); await load(); toast('Back to the defaults'); }
@@ -461,6 +589,7 @@ function openSetup(first) {
       const cueRule = f.cue === 'off' ? 'off' : ((st.cueRule && st.cueRule !== 'off') ? st.cueRule : 'smart-best');
       const ruleChanged = cueRule !== (st.cueRule || 'smart-best');
       await saveSettings({moods, stars, vibes, cueRule, discogsToken:$('#sdiscogs').value.trim(), setupDone:true});
+      if (first) await saveGrab();
       close(); await load();
       if (ruleChanged && typeof WAVES !== 'undefined') { WAVES.clear(); SOVR.clear(); const id = waveId; waveId = null; W = null; if (id) showWave(id); }
       toast(first ? 'All set. Have fun' : 'Saved');
@@ -733,7 +862,7 @@ $('.np').addEventListener('dblclick', () => {
   if (i >= 0) { const y = i * ROW_H; if (y < sc.scrollTop || y + ROW_H > sc.scrollTop + sc.clientHeight) sc.scrollTop = Math.max(0, y - sc.clientHeight / 3); }
   renderRows(); renderPanel();
 });
-$('#nav').addEventListener('click', (e) => { if (e.target.closest('#wordclean')) { e.stopPropagation(); openWordCleanup(); } else if (e.target.closest('#genreclean')) { e.stopPropagation(); openWordCleanup('genres'); } }, true);
+$('#nav').addEventListener('click', (e) => { if (e.target.closest('#grabopen')) { e.stopPropagation(); openGrab(); return; } if (e.target.closest('#spotcheck')) { e.stopPropagation(); openSpotifyCheck(); return; } if (e.target.closest('#wordclean')) { e.stopPropagation(); openWordCleanup(); } else if (e.target.closest('#genreclean')) { e.stopPropagation(); openWordCleanup('genres'); } }, true);
 // ---------------------------------------------------------------- clean up words: find near-duplicate comment words, merge them everywhere
 function lev(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -1102,6 +1231,8 @@ function renderNav() {
   h += navi('Not synced', 'pending', null, count((t) => t.pending.length) || '');
   h += navi('Recently added', 'added', null, count((t) => t.added && Date.parse(t.added.slice(0, 10)) >= Date.now() - (L.settings.recentDays || 30) * 864e5) || '');
   h += navi('Duplicates', 'dupes', null, DUP().groupsN || '');
+  h += `<button class="navi" id="grabopen" title="Songs you grabbed from Spotify (${esc(prettyCombo(L.grabHotkey))}), and where they are"><span>Grab list</span><span class="n">${GRABN || ''}</span></button>`;
+  h += `<button class="navi" id="spotcheck"><span>Spotify check</span><span class="n"></span></button>`;
   h += `<button class="navi" id="wordclean"><span>Clean up words</span><span class="n">${wordGroups().length || ''}</span></button>`;
   GG = null; h += `<button class="navi" id="genreclean"><span>Clean up genres</span><span class="n">${genreGroups().length || ''}</span></button>`;
   if (MISSING.size) h += navi('Missing files', 'missing', null, MISSING.size.toLocaleString());
@@ -2280,6 +2411,8 @@ act('auto', 'Playback', 'Auto-play on / off', ['L'], () => $('#autobtn').click()
 for (const n of ['A','B','C','D']) act('cue' + n, 'Cues', 'Jump to cue ' + n, [], () => jumpCue(n));
 for (const n of ['A','B','C','D']) act('setcue' + n, 'Cues', 'Set cue ' + n + ' at the playhead', ['Opt+' + n], () => cueAtPlayhead(n));
 act('suggestcues', 'Cues', 'Add suggested cues A–D', [], addSuggested);
+act('grabnow', 'Grab', "Grab what's playing on Spotify", [], async () => { const r = await api('/api/grab/now', {}); toast(r.text || 'Done'); grabCount(); });
+act('grablist', 'Grab', 'Open the Grab list', [], () => openGrab());
 act('down', 'Navigate', 'Next row', ['J', '↓'], () => moveCursor(1));
 act('up', 'Navigate', 'Previous row', ['K', '↑'], () => moveCursor(-1));
 act('search', 'Navigate', 'Search', ['/'], () => $('#q').focus());
@@ -2337,12 +2470,16 @@ function openSettings() {
   let recording = null;   // {id, custom, replaceIndex}
   let draft = null;       // new custom shortcut being made
   const snap = JSON.parse(JSON.stringify(L.settings)); let dirty = false;   // nothing is saved until "Save changes"
+  let gcfg = null, gplug = null, gdirty = false, ghRec = false, gok = {};   // Grab settings (their own file), loaded below
+  const checkPaths = async () => { if (!gcfg) return; try { gok = await api('/api/grab/paths', {paths:[gcfg.dir, gcfg.downloads, gcfg.incomplete, ...gcfg.folders]}); draw(); } catch (e) {} };
+  api('/api/grab').then((r) => { gcfg = r.cfg; gplug = r.plugin; draw(); checkPaths(); }).catch(() => {});
   const keys = () => (L.settings.keys = L.settings.keys || {});
   const save = () => { dirty = true; };
   const saveWords = (w) => { L.settings.words = w; dirty = true; draw(); };
   const commit = async () => {
     const st = L.settings, ruleChanged = (st.cueRule || 'smart-best') !== (snap.cueRule || 'smart-best');
     await saveSettings({keys:st.keys || {}, custom:st.custom || [], words:WS(), player:PLR(), cueRule:st.cueRule || 'smart-best', recentDays:st.recentDays || 30});
+    if (gdirty && gcfg) { const r = await api('/api/grab/settings', {grab:gcfg}); L.grabHotkey = r.cfg.hotkey; registerHotkey(L.grabHotkey); gdirty = false; }
     dirty = false; m.remove(); document.removeEventListener('keydown', onKey, true);
     if (ruleChanged) { WAVES.clear(); SOVR.clear(); const id = waveId; waveId = null; W = null; showWave(id); }
     renderNav(); refilter(); renderPanel(); toast('Settings saved');
@@ -2368,6 +2505,26 @@ function openSettings() {
       <div class="krow"><span>Suggested cues<div class="help">Smart: D = the big drop (most energy after the biggest breakdown), C 32 bars before. B = the strongest earlier drop, or the first real one.</div></span><span class="kkeys">${[['smart-best', 'Smart · strongest B'], ['smart-first', 'Smart · first B'], ['off', 'Off'], ['classic', 'Classic']].map(([v, l]) => `<button class="stog" data-cuerule="${v}" aria-pressed="${(L.settings.cueRule || 'smart-best') === v}">${l}</button>`).join('')}</span></div>
       <div class="krow" style="align-items:flex-start"><span>Check against your own cues<div class="help">Compares each rule with the B and D cues you set yourself (up to 400 tracks). Read-only.</div><div id="ccres"></div></span><span class="kkeys"><button class="stog" id="cuecheck">Run check</button></span></div>
       <div class="krow"><span>“Recently added” covers the last</span><span class="kkeys"><input id="rdays" type="number" min="1" max="365" value="${L.settings.recentDays || 30}" style="width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> days</span></div></div>`;
+    if (gcfg) {
+      const fld = (k, label, help) => `<div class="krow"><span>${label}<div class="help">${help}</div></span><span class="kkeys"><input data-gset="${k}" value="${esc(gcfg[k])}" spellcheck="false" style="width:280px;height:28px;border-radius:6px;border:1px solid ${gok[gcfg[k]] === false ? '#FF8A80' : '#3A3F4A'};background:var(--field);color:var(--text);padding:0 8px">${gok[gcfg[k]] === false ? '<span class="help" style="color:#FF8A80">not found</span>' : ''}</span></div>`;
+      const tg = (k, label, help) => `<div class="krow"><span>${label}${help ? `<div class="help">${help}</div>` : ''}</span><span class="kkeys"><button class="stog" data-gtog="${k}" aria-pressed="${!!gcfg[k]}">${gcfg[k] ? 'On' : 'Off'}</button></span></div>`;
+      const num = (k, label, unit) => `<div class="krow"><span>${label}</span><span class="kkeys"><input data-gnum="${k}" type="number" min="0" value="${gcfg[k]}" style="width:72px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> ${unit}</span></div>`;
+      h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Grab (Spotify → Nicotine+)</div>
+        <div class="krow"><span>Hotkey<div class="help">Grabs what's playing on Spotify, from any app, while DJ Library is open.</div></span><span class="kkeys">${ghRec ? '<span class="kbd big">Press the keys… (Esc cancels)</span>' : `<button class="kbd big" id="ghot" title="Click, then press a new combo">${esc(prettyCombo(gcfg.hotkey))}</button>`}</span></div>
+        ${fld('downloads', 'Download folder', 'Where Nicotine+ saves finished downloads (Nicotine+ → Preferences → Downloads).')}
+        <div class="krow" style="align-items:flex-start"><span>Also counts as “have it”<div class="help">Folders you move tracks to after downloading. ${gcfg.useCollection ? 'rekordbox’s collection always counts.' : ''}</div></span><span class="kkeys" style="flex-direction:column;align-items:flex-end;gap:4px">${gcfg.folders.map((f, i) => `<span class="kchip"><span class="kbd big" style="cursor:default;max-width:260px;overflow:hidden;text-overflow:ellipsis${gok[f] === false ? ';color:#FF8A80' : ''}" title="${esc(f)}${gok[f] === false ? ' (not connected)' : ''}">${esc(f)}</span><button class="kx" data-gfdel="${i}" aria-label="Remove folder">×</button></span>`).join('')}<span class="frow" style="gap:4px"><input id="gfnew" placeholder="/Volumes/Drive/Music" spellcheck="false" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"><button class="kadd" id="gfadd">+ folder</button></span></span></div>
+        ${tg('useCollection', 'rekordbox’s collection counts as “have it”', '')}
+        ${fld('incomplete', 'Nicotine+ incomplete folder', 'Unfinished downloads, so the list can say “downloading”.')}
+        ${fld('dir', 'Grab folder', 'Where the grab list and logs live (shared with the Nicotine+ plugin).')}
+        <div class="navh" style="padding:12px 0 6px">Nicotine+ plugin</div>
+        <div class="krow"><span>DJ Grab plugin<div class="help">${gplug && gplug.installed ? (gplug.uptodate ? 'Installed ✓' : 'An update is ready') : gplug && !gplug.nicotine ? 'Nicotine+ not found on this computer.' : 'Not installed: nothing gets searched until it is.'} After installing: restart Nicotine+, then Preferences → Plugins → turn on DJ Grab.</div></span><span class="kkeys"><button class="stog" id="gplugin">${gplug && gplug.installed ? 'Reinstall / update' : 'Install'}</button></span></div>
+        ${tg('auto_download', 'Auto-download the best match', 'Off: it only searches, you pick the file.')}
+        ${gcfg.auto_download ? `<div class="krow"><span>Formats, best first</span><span class="kkeys"><input data-gset="formats" value="${esc(gcfg.formats)}" style="width:200px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"></span></div>
+          ${num('min_mp3_bitrate', 'Lowest MP3 bitrate', 'kbps')}${num('min_size_mb', 'Skip files smaller than', 'MB')}${num('wait_seconds', 'Collect results for', 'seconds before picking')}${tg('free_slot_only', 'Only from users with a free upload slot', '')}` : ''}
+        ${tg('close_tab_when_done', 'Close a song’s search tab when it finishes downloading', 'Tabs left open = still to do.')}
+        ${tg('switch_to_new_tab', 'Jump to each new search tab', '')}
+        ${num('search_gap', 'Seconds between searches', '(Soulseek ignores searches sent too fast)')}</div>`;
+    }
     h += '<div class="sec"><div class="help" style="margin:0">Keyboard shortcuts: click a key to change it, × to remove it, + key to add another.</div></div>';
     if (recording) h += `<div class="sec rec">Press the new key for <b>${esc(recording.label)}</b>… <span class="help">Esc cancels</span></div>`;
     h += '<div class="sec"><div class="navh" style="padding:0 0 6px">Your shortcuts</div>';
@@ -2424,18 +2581,38 @@ function openSettings() {
   };
   const onKey = (e) => {
     if (document.querySelectorAll('.modal').length > 1) return;
+    if (ghRec) {   // the Grab hotkey: needs a modifier (it works from any app)
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'Escape') { ghRec = false; return draw(); }
+      const c = comboOf(e); if (!c || !/(Cmd|Ctrl|Opt)\+/.test(c)) return;   // wait for the letter, with ⌃ ⌥ or ⌘ held
+      const k = c.split('+').pop(); if (!/^([A-Z0-9]|F\d{1,2})$/.test(k)) return toast('Use a letter, number or F-key, with ⌃ ⌥ or ⌘');
+      gcfg.hotkey = c; gdirty = dirty = true; ghRec = false; return draw();
+    }
     if (!recording) { if (e.key === 'Escape') { e.preventDefault(); close(); } return; }
     e.preventDefault(); e.stopPropagation();
     if (e.key === 'Escape') { recording = null; return draw(); }
     const c = comboOf(e); if (c) assign(c);
   };
   const close = async () => {
-    if (dirty && !(await ask('Throw away the changes you made in Settings?', {ok:'Discard', danger:true}))) return;
+    if ((dirty || gdirty) && !(await ask('Throw away the changes you made in Settings?', {ok:'Discard', danger:true}))) return;
     if (dirty) { L.settings = snap; renderNav(); renderPanel(); }
     m.remove(); document.removeEventListener('keydown', onKey, true);
   };
   document.addEventListener('keydown', onKey, true);
   m.addEventListener('mousedown', (e) => { if (e.target === m) close(); });
+  m.addEventListener('change', (e) => {
+    if (!gcfg) return;
+    if (e.target.dataset.gset) { gcfg[e.target.dataset.gset] = e.target.value.trim(); gdirty = dirty = true; checkPaths(); }
+    else if (e.target.dataset.gnum) { gcfg[e.target.dataset.gnum] = Math.max(0, +e.target.value || 0); gdirty = dirty = true; }
+  });
+  m.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b || !gcfg) return;
+    if (b.id === 'ghot') { ghRec = true; return draw(); }
+    if (b.dataset.gtog) { gcfg[b.dataset.gtog] = !gcfg[b.dataset.gtog]; gdirty = dirty = true; return draw(); }
+    if (b.dataset.gfdel) { gcfg.folders.splice(+b.dataset.gfdel, 1); gdirty = dirty = true; return draw(); }
+    if (b.id === 'gfadd') { const v = $('#gfnew').value.trim(); if (!v) return; gcfg.folders.push(v); gdirty = dirty = true; await checkPaths(); return draw(); }
+    if (b.id === 'gplugin') { if (gdirty) await api('/api/grab/settings', {grab:gcfg}); const r = await api('/api/grab/plugin', {}); gplug = r.plugin; toast('Plugin installed. Restart Nicotine+, then turn on DJ Grab in Preferences → Plugins'); return draw(); }
+  });
   m.addEventListener('change', (e) => { if (e.target.id === 'rdays') { L.settings.recentDays = Math.max(1, Math.min(365, +e.target.value || 30)); dirty = true; draw(); } });
   m.addEventListener('keydown', (e) => { if (e.target.id === 'hidein' && e.key === 'Enter') { const v = e.target.value.trim(); if (!v) return; const w = WS(); if (!w.hidden.some((x) => x.toLowerCase() === v.toLowerCase())) w.hidden = [...w.hidden, v]; saveWords(w); setTimeout(() => { const i = m.querySelector('#hidein'); if (i) i.focus(); }); } });
   m.addEventListener('change', (e) => { if (draft && e.target.closest('.draft')) { readDraft(); if (e.target.id === 'dtype') draw(); } });
