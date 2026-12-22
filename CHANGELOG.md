@@ -9,6 +9,7 @@
 - **Spotify check** (sidebar): drop an Exportify CSV (or Spotify's YourLibrary.json) to see which songs you have, which maybe, and which are missing. *Grab N ticked* sends the missing ones to Nicotine+; *Make a playlist of the N you have* creates a rekordbox playlist of them on Sync.
 - **Settings → Grab**: the hotkey, your download folder, more folders that count as “have it”, whether rekordbox's collection counts, the Nicotine+ incomplete folder, and all the plugin's rules (auto-download, formats, lowest MP3 bitrate, smallest file, wait time, free slots only, closing finished tabs, jumping to new tabs, time between searches). *Install / update* puts the DJ Grab plugin into Nicotine+ (the old one is backed up).
 - The first-launch setup also asks for the download folder and installs the Nicotine+ plugin.
+- **Download it, no Python needed**: each release now has a Mac app (Apple Silicon) and a Windows app with everything built in, made by GitHub Actions. The downloaded app keeps your settings in Application Support / %APPDATA%, shows **Update to …** in the sidebar when a newer release is out, and opening it a second time just brings up the window. Your git copy keeps working (and updating) as before.
 
 ## 1.30.0 (Dec 20, 2026)
 - **▲ Drop markers** on the waveform: every drop DJ Library found gets a ▲ along the bottom. Hover shows “Drop · bar 92 · 2:53”; click it for a menu to put cue A–D exactly there (or play from it).

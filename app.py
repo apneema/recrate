@@ -30,8 +30,23 @@ from sqlalchemy import text
 
 import grab as G
 
-HERE = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("DJLIB_DATA", HERE / "data"))
+FROZEN = getattr(sys, "frozen", False)   # the downloadable app (PyInstaller), not a git copy
+HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+
+
+def user_data_dir():
+    """Where the downloadable app keeps your settings and pending edits (outside the app, so updates keep them)."""
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "DJ Library"
+    if os.name == "nt":
+        return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "DJ Library"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "djlib"
+
+
+DATA = Path(os.environ.get("DJLIB_DATA", user_data_dir() if FROZEN else HERE / "data"))
+DATA.mkdir(parents=True, exist_ok=True)
+if FROZEN and (sys.stdout is None or sys.stderr is None):   # the Windows app has no console: log to a file instead
+    sys.stdout = sys.stderr = open(DATA / "djlib.log", "a", encoding="utf-8", buffering=1)
 BACKUPS = Path(os.environ.get("DJLIB_BACKUPS", Path.home() / "Music" / "rb_backups"))
 FAKE_DB = os.environ.get("DJLIB_FAKE_DB")  # testing only: an unencrypted stand-in database
 PORT = int(os.environ.get("DJLIB_PORT", "8765"))
@@ -528,6 +543,30 @@ def start_windows_hotkey(S):
                 register()
     HOTKEY["combo"] = S.grab_cfg()["hotkey"]
     threading.Thread(target=loop, daemon=True).start()
+
+
+RELEASES = "https://github.com/apneema/djlib/releases"
+UPDATE = {"checked": 0, "latest": None}
+
+
+def update_info():
+    """Is there a newer version? Asks GitHub at most every 6 hours."""
+    if time.time() - UPDATE["checked"] > 6 * 3600:
+        UPDATE["checked"] = time.time()
+        try:
+            r = json.loads(_http_get("https://api.github.com/repos/apneema/djlib/releases/latest",
+                                     {"User-Agent": f"DJLibrary/{VERSION}", "Accept": "application/vnd.github+json"}, timeout=5))
+            UPDATE["latest"] = (r.get("tag_name") or "").lstrip("v") or None
+        except Exception:
+            UPDATE["latest"] = None   # private repo, offline… nothing to say
+
+    def newer(a, b):
+        try:
+            return tuple(int(x) for x in a.split(".")) > tuple(int(x) for x in b.split("."))
+        except ValueError:
+            return False
+    latest = UPDATE["latest"]
+    return {"current": VERSION, "latest": latest, "newer": bool(latest and newer(latest, VERSION)), "url": RELEASES, "packaged": bool(FROZEN)}
 
 
 def seed_cache(data):
@@ -1378,6 +1417,8 @@ class Handler(BaseHTTPRequestHandler):
             elif u.path == "/api/sync/preview":
                 with S.lock:
                     self._json(S.preview())
+            elif u.path == "/api/update":
+                return self._json(update_info())
             elif u.path == "/api/grab":   # slow-ish (checks your folders), so outside the lock
                 st = S.grab.status()
                 return self._json(dict(st, cfg=S.grab_cfg(), plugin=G.plugin_status(), last=S.grab.last, platform=sys.platform))
@@ -1566,6 +1607,18 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    if "--version" in sys.argv:   # also proves a packaged build starts (CI smoke test)
+        print(VERSION, "pyrekordbox ok", "grab ok" if G else "")
+        return
+    url = f"http://localhost:{PORT}"
+    import socket
+    with socket.socket() as so:   # already running? then just show it (double-clicking the app again)
+        so.settimeout(0.5)
+        if so.connect_ex(("127.0.0.1", PORT)) == 0:
+            print("DJ Library is already running.")
+            if "--no-browser" not in sys.argv:
+                open_window(url)
+            return
     print(f"DJ Library {VERSION}. Reading your rekordbox library...")
     Handler.state = State()
     CUE_RULE["rule"] = Handler.state.settings.get("cueRule", "smart-best")
@@ -1576,8 +1629,14 @@ def main():
     except OSError:
         pass
     start_windows_hotkey(Handler.state)
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:   # already running: just show it
+        print("DJ Library is already running.")
+        if "--no-browser" not in sys.argv:
+            open_window(url)
+        return
     print(f"Open {url}   (Ctrl+C to stop)")
     if "--no-browser" not in sys.argv:
         threading.Timer(0.8, lambda: open_window(url)).start()

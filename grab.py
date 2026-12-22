@@ -500,7 +500,7 @@ def load_spotify(text, filename=""):
 
 
 # ---------------------------------------------------------------- the Nicotine+ plugin
-PLUGIN_SRC = Path(__file__).resolve().parent / "nicotine_plugin"
+PLUGIN_SRC = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "nicotine_plugin"
 
 
 def plugin_dir():

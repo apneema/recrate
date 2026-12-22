@@ -7,3 +7,5 @@ __pycache__/
 *.pyc
 .DS_Store
 DJ Library.app/Contents/MacOS/DJLibraryWindow*
+build/
+dist/

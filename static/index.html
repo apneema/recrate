@@ -431,6 +431,7 @@ async function load(reload) {
 }
 
 // ---------------------------------------------------------------- Grab: Spotify → wanted list → Nicotine+ (DJ Grab plugin)
+let UPD = null;   // {current, latest, newer, url}: a newer DJ Library on GitHub?
 let GRABN = 0;   // songs on the list you don't have yet (sidebar count)
 const prettyCombo = (c) => (c || '').replace(/Cmd\+/g, '⌘').replace(/Ctrl\+/g, '⌃').replace(/Opt\+/g, '⌥').replace(/Shift\+/g, '⇧');
 const GST = {waiting:['…', 'Waiting for Nicotine+', '#8A909C'], searched:['⌕', 'Searched, not downloaded yet', '#4A7BFF'], nomatch:['?', 'Auto-download found no match: pick one in Nicotine+', '#E0B341'],
@@ -604,6 +605,8 @@ function setStatus(s) {
     : '<span class="dot" style="background:#3CCB5A"></span>rekordbox closed';
 }
 setInterval(async () => { try { setStatus(await api('/api/status')); } catch (e) {} }, 5000);
+async function checkUpdate() { try { const u = await api('/api/update'); const was = UPD && UPD.newer; UPD = u; if (u.newer && !was) renderNav(); } catch (e) {} }
+setTimeout(checkUpdate, 3000); setInterval(checkUpdate, 6 * 3600 * 1000);
 
 // edits: [{id, field, value}] -> server; records the previous values for undo
 async function edit(edits, label) {
@@ -1233,6 +1236,7 @@ function renderNav() {
   h += navi('Duplicates', 'dupes', null, DUP().groupsN || '');
   h += `<button class="navi" id="grabopen" title="Songs you grabbed from Spotify (${esc(prettyCombo(L.grabHotkey))}), and where they are"><span>Grab list</span><span class="n">${GRABN || ''}</span></button>`;
   h += `<button class="navi" id="spotcheck"><span>Spotify check</span><span class="n"></span></button>`;
+  if (UPD && UPD.newer) h += `<a class="navi" href="${esc(UPD.url)}" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none" title="You have ${esc(UPD.current)}"><span>Update to ${esc(UPD.latest)}</span><span class="n">↗</span></a>`;
   h += `<button class="navi" id="wordclean"><span>Clean up words</span><span class="n">${wordGroups().length || ''}</span></button>`;
   GG = null; h += `<button class="navi" id="genreclean"><span>Clean up genres</span><span class="n">${genreGroups().length || ''}</span></button>`;
   if (MISSING.size) h += navi('Missing files', 'missing', null, MISSING.size.toLocaleString());
@@ -2525,6 +2529,7 @@ function openSettings() {
         ${tg('switch_to_new_tab', 'Jump to each new search tab', '')}
         ${num('search_gap', 'Seconds between searches', '(Soulseek ignores searches sent too fast)')}</div>`;
     }
+    h += `<div class="sec"><div class="help" style="margin:0">DJ Library ${esc((UPD && UPD.current) || '')}${UPD && UPD.newer ? ` · <a href="${esc(UPD.url)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(UPD.latest)} is out ↗</a>` : UPD && UPD.packaged ? ` · <a href="${esc((UPD && UPD.url) || '#')}" target="_blank" rel="noopener" style="color:var(--muted)">All versions ↗</a>` : ''}</div></div>`;
     h += '<div class="sec"><div class="help" style="margin:0">Keyboard shortcuts: click a key to change it, × to remove it, + key to add another.</div></div>';
     if (recording) h += `<div class="sec rec">Press the new key for <b>${esc(recording.label)}</b>… <span class="help">Esc cancels</span></div>`;
     h += '<div class="sec"><div class="navh" style="padding:0 0 6px">Your shortcuts</div>';
