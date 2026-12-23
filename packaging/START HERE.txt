@@ -1,0 +1,33 @@
+re:crate: your rekordbox library, tagged fast + Spotify -> Nicotine+ grabbing
+===========================================================================
+
+BEFORE YOU START
+- rekordbox 6 or 7, with your library already analysed.
+- Spotify and Nicotine+ (only needed for Grab and Spotify check).
+
+OPEN IT
+Mac:     Drag "recrate" to Applications, then double-click it.
+         If macOS says it can't check the developer, right-click it -> Open -> Open.
+         (macOS 15: System Settings -> Privacy & Security -> scroll down -> Open Anyway.)
+         Music on an external drive? Allow it when macOS asks.
+Windows: Keep this folder somewhere permanent (e.g. Documents), double-click recrate.exe.
+         If Windows says it protected your PC: More info -> Run anyway.
+         Right-click recrate.exe -> Pin to Start to find it again.
+
+FIRST LAUNCH (a setup screen walks you through it)
+1. Name your 8 mood colours, say what 1 / 3 / 5 stars mean, pick starter comment words.
+2. Pick the folder Nicotine+ downloads into (Nicotine+ -> Preferences -> Downloads).
+3. Click "Install the Nicotine+ plugin". Restart Nicotine+, then
+   Preferences -> Plugins -> turn on "DJ Grab".
+Everything can be changed later in Settings (the gear, top right).
+
+EVERY DAY
+- Click a track, press 1-8 for mood, Shift+1/3/5 for stars, P for a playlist, C for a comment.
+- Nothing touches rekordbox until you press "Sync to rekordbox" (quit rekordbox first).
+  Sync backs up rekordbox before every change.
+- Grab: while a song plays on Spotify press Ctrl+Option+S (Mac) / Ctrl+Alt+S (Windows).
+  re:crate checks if you have it; if not, Nicotine+ searches it. Track it in "Grab list".
+- Spotify check: export a playlist at exportify.net, drop the CSV in "Spotify check"
+  to see what you have / don't, grab the missing ones, or make a rekordbox playlist.
+
+Your settings are saved outside the app, so a newer version keeps them.
