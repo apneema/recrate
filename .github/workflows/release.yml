@@ -74,8 +74,10 @@ jobs:
         with: { name: windows, path: "out/*.zip" }
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # attach whatever built: one missing build (e.g. no Mac runner free) doesn't hold back the other.
+    # Re-running the failed job later runs this again and adds the missing zip.
     needs: [mac, windows]
+    if: always() && startsWith(github.ref, 'refs/tags/v') && (needs.mac.result == 'success' || needs.windows.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v5
