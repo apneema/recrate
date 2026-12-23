@@ -37,9 +37,9 @@ HERE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 def user_data_dir():
     """Where the downloadable app keeps your settings and pending edits (outside the app, so updates keep them)."""
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "DJ Library"
+        return Path.home() / "Library" / "Application Support" / "recrate"
     if os.name == "nt":
-        return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "DJ Library"
+        return Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "recrate"
     return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "djlib"
 
 
@@ -418,7 +418,7 @@ def discogs_search(title, artist, token):
     import urllib.parse
     import urllib.error
     t = _MIX_RE.sub("", title).strip()
-    h = {"User-Agent": f"DJLibrary/{VERSION} +https://github.com/apneema/djlib", "Authorization": f"Discogs token={token}"}
+    h = {"User-Agent": f"recrate/{VERSION} +https://github.com/apneema/recrate", "Authorization": f"Discogs token={token}"}
     base = "https://api.discogs.com/database/search?"
     try:   # by track name first, then a plain search
         res = parse_discogs(json.loads(_http_get(base + urllib.parse.urlencode({"type": "release", "artist": artist, "track": t, "per_page": 8}), h)))
@@ -545,7 +545,7 @@ def start_windows_hotkey(S):
     threading.Thread(target=loop, daemon=True).start()
 
 
-RELEASES = "https://github.com/apneema/djlib/releases"
+RELEASES = "https://github.com/apneema/recrate/releases"
 UPDATE = {"checked": 0, "latest": None}
 
 
@@ -554,8 +554,8 @@ def update_info():
     if time.time() - UPDATE["checked"] > 6 * 3600:
         UPDATE["checked"] = time.time()
         try:
-            r = json.loads(_http_get("https://api.github.com/repos/apneema/djlib/releases/latest",
-                                     {"User-Agent": f"DJLibrary/{VERSION}", "Accept": "application/vnd.github+json"}, timeout=5))
+            r = json.loads(_http_get("https://api.github.com/repos/apneema/recrate/releases/latest",
+                                     {"User-Agent": f"recrate/{VERSION}", "Accept": "application/vnd.github+json"}, timeout=5))
             UPDATE["latest"] = (r.get("tag_name") or "").lstrip("v") or None
         except Exception:
             UPDATE["latest"] = None   # private repo, offline… nothing to say
@@ -1361,8 +1361,8 @@ def file_problem(path):
             fh.read(1)
         return None
     except PermissionError:
-        return ("macOS is blocking DJ Library from the drive. Open System Settings → Privacy & Security → "
-                "Files and Folders → DJ Library and turn on Removable Volumes (or add DJ Library under Full Disk Access).")
+        return ("macOS is blocking re:crate from the drive. Open System Settings → Privacy & Security → "
+                "Files and Folders → re:crate and turn on Removable Volumes (or add re:crate under Full Disk Access).")
     except FileNotFoundError:
         parts = Path(path).parts
         if len(parts) > 2 and parts[1] == "Volumes" and not Path("/", "Volumes", parts[2]).exists():
@@ -1615,11 +1615,11 @@ def main():
     with socket.socket() as so:   # already running? then just show it (double-clicking the app again)
         so.settimeout(0.5)
         if so.connect_ex(("127.0.0.1", PORT)) == 0:
-            print("DJ Library is already running.")
+            print("re:crate is already running.")
             if "--no-browser" not in sys.argv:
                 open_window(url)
             return
-    print(f"DJ Library {VERSION}. Reading your rekordbox library...")
+    print(f"re:crate {VERSION}. Reading your rekordbox library...")
     Handler.state = State()
     CUE_RULE["rule"] = Handler.state.settings.get("cueRule", "smart-best")
     print(f"{len(Handler.state.tracks):,} tracks, {len(Handler.state.playlists)} playlists, "
@@ -1633,7 +1633,7 @@ def main():
     try:
         srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError:   # already running: just show it
-        print("DJ Library is already running.")
+        print("re:crate is already running.")
         if "--no-browser" not in sys.argv:
             open_window(url)
         return

@@ -1,4 +1,4 @@
-// DJ Library's own Mac window: a WebKit view onto the local app, so it shows up as "DJ Library"
+// re:crate's own Mac window: a WebKit view onto the local app, so it shows up as "re:crate"
 // in the Dock and Cmd+Tab. The launcher builds this once per Mac (and again when this file changes).
 import Cocoa
 import Carbon
@@ -6,7 +6,7 @@ import WebKit
 
 let appURL = URL(string: ProcessInfo.processInfo.environment["DJLIB_URL"] ?? "http://127.0.0.1:8765")!
 
-// Grab's global hotkey: works while DJ Library is open, even in the background. macOS's own hotkey
+// Grab's global hotkey: works while re:crate is open, even in the background. macOS's own hotkey
 // registration, so no Accessibility permission is needed. The page tells us the combo ("Ctrl+Opt+S").
 final class GrabHotkey {
     static var current: GrabHotkey?
@@ -58,7 +58,7 @@ final class GrabHotkey {
 
 // Beatport lookups (🔍): a hidden tab running the same engine as Safari, so Beatport's bot check sees a
 // normal visit. It opens beatport.com/search, reads the results data built into the page, and hands it
-// to DJ Library's page. One lookup at a time; only when you click 🔍.
+// to re:crate's page. One lookup at a time; only when you click 🔍.
 final class BeatportTab: NSObject, WKNavigationDelegate {
     let web: WKWebView
     let window: NSWindow
@@ -172,6 +172,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         buildMenu()
+        // show the current icon right away, even if the Dock still has an old one cached
+        if let path = Bundle.main.path(forResource: "AppIcon", ofType: "icns"), let icon = NSImage(contentsOfFile: path) {
+            NSApp.applicationIconImage = icon
+        }
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(self, name: "djlib")
@@ -188,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
-        window.title = "DJ Library"
+        window.title = "re:crate"
         window.minSize = NSSize(width: 420, height: 480)
         window.backgroundColor = NSColor(calibratedRed: 0.07, green: 0.08, blue: 0.09, alpha: 1)
         window.collectionBehavior = [.fullScreenPrimary]
@@ -205,12 +209,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "Hide DJ Library", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Hide re:crate", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(NSMenuItem.separator())
-        appMenu.addItem(withTitle: "Quit DJ Library", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit re:crate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
 
-        // Undo is left out on purpose: Cmd+Z goes to DJ Library's own undo.
+        // Undo is left out on purpose: Cmd+Z goes to re:crate's own undo.
         let editItem = NSMenuItem()
         main.addItem(editItem)
         let edit = NSMenu(title: "Edit")

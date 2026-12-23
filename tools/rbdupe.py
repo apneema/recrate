@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rbdupe: prove DJ Library can remove a track from the rekordbox collection (fully undoable).
+"""rbdupe: prove re:crate can remove a track from the rekordbox collection (fully undoable).
 
   python3.13 tools/rbdupe.py check "Title"   read-only: every track with that title, with its id, file, cues, playlists
   python3.13 tools/rbdupe.py remove <id>     backs up master.db, then removes that ONE track from the collection

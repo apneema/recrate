@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased (held for the next combined push)
+## 1.31.0
+- **DJ Library is now re:crate**: new name and purple cue + play icon, in the app, window, menus, notifications and manual. Files and folders are called `recrate` (Mac file names can't hold a colon): `recrate.app`, `~/Music/recrate`, the repo `apneema/recrate`. Settings, unsynced edits and backups carry over. The window rebuilds itself once on the next launch.
 - **Make it yours**: the first time DJ Library opens on a new install, a setup screen asks what each of rekordbox's 8 mood colors means to you (name + description), what 1 / 3 / 5 stars mean, your starter comment words, whether to suggest hot cues, and (optionally) a Discogs token. Change any of it later in Settings → Moods, stars & starter words → Edit…, or Reset to defaults. Mood names show everywhere: the panel, sidebar, keyboard shortcuts and the mood written into the MP3. Existing installs skip the setup and keep today's names.
 - Suggested cues can be turned **Off** (the ▲ drop markers stay).
 - **Windows**: start with *DJ Library (Windows).bat* (opens in an Edge/Chrome app window). Deleting a song moves it to the Recycle Bin, *Show in Explorer* selects the file, tracks on an unplugged drive (D:, E:…) show as offline instead of missing, and *Find them on this computer* searches your Music folder and every plugged-in drive.

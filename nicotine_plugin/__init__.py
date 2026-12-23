@@ -1,7 +1,7 @@
-# DJ Grab - Nicotine+ 3.3 plugin, installed and kept up to date by DJ Library.
-# Reads wanted.txt in DJ Library's grab folder (lines: time<TAB>artist<TAB>title<TAB>seconds),
+# DJ Grab - Nicotine+ 3.3 plugin, installed and kept up to date by re:crate.
+# Reads wanted.txt in re:crate's grab folder (lines: time<TAB>artist<TAB>title<TAB>seconds),
 # runs one global search per new line, and optionally auto-downloads the best match.
-# Its rules (auto-download, formats, bitrate…) are set in DJ Library → Settings → Grab, which writes config.json here.
+# Its rules (auto-download, formats, bitrate…) are set in re:crate → Settings → Grab, which writes config.json here.
 
 import json
 import os
@@ -13,7 +13,7 @@ from pynicotine.events import events
 from pynicotine.pluginsystem import BasePlugin
 from pynicotine.slskmessages import UserStatus
 
-DIR = os.path.expanduser("__GRAB_DIR__")   # filled in by DJ Library when it installs the plugin
+DIR = os.path.expanduser("__GRAB_DIR__")   # filled in by re:crate when it installs the plugin
 CONFIG = os.path.join(DIR, "config.json")
 WANTED = os.path.join(DIR, "wanted.txt")
 SEARCHED = os.path.join(DIR, ".searched")       # keys of lines already searched
@@ -60,7 +60,7 @@ class Plugin(BasePlugin):
         }
         self.defaults = dict(self.settings)
         self.config_mtime = None
-        self.metasettings = {}   # set in DJ Library → Settings → Grab
+        self.metasettings = {}   # set in re:crate → Settings → Grab
         _unused = {
             "search_gap": {
                 "description": "Seconds between searches (the server ignores searches sent too fast)",
@@ -111,7 +111,7 @@ class Plugin(BasePlugin):
     # ---------- lifecycle ----------
 
     def _read_config(self):
-        """DJ Library's settings for this plugin; re-read whenever the file changes."""
+        """re:crate's settings for this plugin; re-read whenever the file changes."""
         try:
             mtime = os.path.getmtime(CONFIG)
         except OSError:

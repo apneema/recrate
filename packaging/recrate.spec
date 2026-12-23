@@ -1,5 +1,5 @@
-# PyInstaller recipe for the downloadable DJ Library (built by .github/workflows/release.yml).
-# Run from the repo root:  pyinstaller packaging/djlib.spec
+# PyInstaller recipe for the downloadable re:crate (built by .github/workflows/release.yml).
+# Run from the repo root:  pyinstaller packaging/recrate.spec
 import sys
 from PyInstaller.utils.hooks import collect_all
 
@@ -18,7 +18,7 @@ a = Analysis([ROOT + "/app.py"], pathex=[ROOT], datas=datas, binaries=binaries, 
              excludes=["tkinter", "matplotlib", "IPython", "pytest"])
 pyz = PYZ(a.pure)
 exe = EXE(pyz, a.scripts, [], exclude_binaries=True,
-          name="DJ Library" if WIN else "djlib-server",
+          name="recrate" if WIN else "recrate-server",
           console=not WIN,                      # Windows: no black console window
           icon=ROOT + "/packaging/icon.ico" if WIN else None)
-coll = COLLECT(exe, a.binaries, a.datas, name="DJ Library" if WIN else "djlib-server")
+coll = COLLECT(exe, a.binaries, a.datas, name="recrate" if WIN else "recrate-server")

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Library</title>
+<title>re:crate</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='46' fill='%23A45CFF'/%3E%3Ccircle cx='62' cy='70' r='20' fill='%230E0F11'/%3E%3Ccircle cx='62' cy='130' r='20' fill='%230E0F11'/%3E%3Cpath d='M100 50 L158 100 L100 150 Z' fill='%230E0F11'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#0E0F12;--panel:#121419;--panel2:#15171C;--field:#1C1F26;--line:#2A2E37;--line2:#1E2129;--sel:#232733;--cursor:#2B3040;--text:#ECEDEF;--text2:#C9CCD3;--muted:#A3A7B0;--faint:#8A8F99;--star:#F5D33B;--ok:#3CCB5A;--warn:#FF9A2E}
 *{box-sizing:border-box}
@@ -267,7 +268,7 @@ button.navh:hover{color:var(--text2)}
 <div class="app">
   <header>
     <button class="btn navbtn" id="navbtn" aria-label="Show playlists" title="Playlists (⇧G)">☰</button>
-    <div class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>Library</div>
+    <div class="brand"><svg width="22" height="22" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" rx="46" fill="#A45CFF"/><circle cx="62" cy="70" r="20" fill="#0E0F11"/><circle cx="62" cy="130" r="20" fill="#0E0F11"/><path d="M100 50 L158 100 L100 150 Z" fill="#0E0F11"/></svg><span>re<span style="color:#A45CFF">:</span>crate</span></div>
     <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3A7B0" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       <input id="q" type="search" placeholder="Search artist, title, label, comment  ( / )" aria-label="Search library"></label>
     <div class="status">
@@ -277,7 +278,7 @@ button.navh:hover{color:var(--text2)}
       <button class="btn hdtog" id="tagbtn" aria-pressed="false" title="Tag mode: once a track has a mood, stars and a comment word, go to the next track (⇧T)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span>Tag mode</span></button>
       <button class="btn primary" id="syncbtn">Sync to rekordbox</button>
       <button class="btn" id="setbtn" title="Settings: keyboard shortcuts" aria-label="Settings">⚙</button>
-      <button class="btn" id="quitbtn" title="Stop DJ Library (unsynced edits are kept)">Quit</button>
+      <button class="btn" id="quitbtn" title="Stop re:crate (unsynced edits are kept)">Quit</button>
     </div>
   </header>
   <div class="body">
@@ -431,7 +432,7 @@ async function load(reload) {
 }
 
 // ---------------------------------------------------------------- Grab: Spotify → wanted list → Nicotine+ (DJ Grab plugin)
-let UPD = null;   // {current, latest, newer, url}: a newer DJ Library on GitHub?
+let UPD = null;   // {current, latest, newer, url}: a newer re:crate on GitHub?
 let GRABN = 0;   // songs on the list you don't have yet (sidebar count)
 const prettyCombo = (c) => (c || '').replace(/Cmd\+/g, '⌘').replace(/Ctrl\+/g, '⌃').replace(/Opt\+/g, '⌥').replace(/Shift\+/g, '⇧');
 const GST = {waiting:['…', 'Waiting for Nicotine+', '#8A909C'], searched:['⌕', 'Searched, not downloaded yet', '#4A7BFF'], nomatch:['?', 'Auto-download found no match: pick one in Nicotine+', '#E0B341'],
@@ -453,7 +454,7 @@ function openGrab() {
   GRAB_REDRAW = (r) => { R = r; draw(); };
   const draw = () => {
     const sc = m.querySelector('.sec.glist'), top0 = sc ? sc.scrollTop : 0;
-    let h = `<div class="hd"><h2 id="grabh">Grab list</h2><div class="help">Press <b>${esc(prettyCombo(R ? R.cfg.hotkey : L.grabHotkey))}</b> while a song plays on Spotify${nativeHotkey() || (R && R.platform === 'win32') ? '' : ' (the hotkey works in the DJ Library window or on Windows)'}: it checks your library, then Nicotine+ searches it. Songs land here until they're in your download folder or library.</div></div>`;
+    let h = `<div class="hd"><h2 id="grabh">Grab list</h2><div class="help">Press <b>${esc(prettyCombo(R ? R.cfg.hotkey : L.grabHotkey))}</b> while a song plays on Spotify${nativeHotkey() || (R && R.platform === 'win32') ? '' : ' (the hotkey works in the re:crate window or on Windows)'}: it checks your library, then Nicotine+ searches it. Songs land here until they're in your download folder or library.</div></div>`;
     if (!R) { m.querySelector('.dlg').innerHTML = h + '<div class="sec"><div class="help">Checking your folders…</div></div>'; return; }
     const items = R.items, toGet = items.filter((x) => x.status !== 'have');
     const shown = items.filter((x) => (show === 'all' || (show === 'have' ? x.status === 'have' : x.status !== 'have')) && (!q || looseHas(x.artist + ' ' + x.title, q)));
@@ -558,7 +559,7 @@ function openSetup(first) {
   const f = {moods:L.moods.map((x) => ({n:x.n, mood:x.mood, desc:x.desc, hex:x.hex, color:x.color})), stars:{...STAR_DESC}, vibes:[...L.vibes].join(', '),
              cue:(st.cueRule || 'smart-best') === 'off' ? 'off' : 'on', discogs:st.discogsToken || ''};
   const inp = 'height:30px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px;min-width:0';
-  m.innerHTML = `<div class="dlg" role="dialog" aria-labelledby="setuph" style="max-width:720px"><div class="hd"><h2 id="setuph">${first ? 'Welcome to DJ Library' : 'Moods, stars & words'}</h2>
+  m.innerHTML = `<div class="dlg" role="dialog" aria-labelledby="setuph" style="max-width:720px"><div class="hd"><h2 id="setuph">${first ? 'Welcome to re:crate' : 'Moods, stars & words'}</h2>
     <div class="help">${first ? 'Make it yours. Everything here can be changed later in Settings. Nothing is written to rekordbox.' : 'What your moods, stars and starter words mean. Nothing is written to rekordbox until you tag tracks.'}</div></div>
     <div class="sec"><div class="navh" style="padding:0 0 6px">Moods <span class="help" style="text-transform:none;letter-spacing:0">rekordbox's 8 colors, keys 1–8. Name each one for how you use it.</span></div>
       <div class="sgrid">${f.moods.map((x) => `<span class="sw" style="background:${x.hex}" title="${esc(x.color)}">${x.n}</span><input data-mn="${x.n}" value="${esc(x.mood)}" placeholder="${esc(x.color)}" aria-label="${esc(x.color)} mood name" style="${inp}"><input data-md="${x.n}" value="${esc(x.desc)}" placeholder="What it means (optional)" aria-label="${esc(x.color)} description" style="${inp}">`).join('')}</div></div>
@@ -1034,7 +1035,7 @@ async function findMissing() {
   const draw = () => {
     const n = pick.size;
     let h = `<div class="hd"><h2>Find missing files</h2><div class="help">Looked through ${r.scanned.toLocaleString()} audio files in ${r.roots.map(shortPath).map(esc).join(', ')} (${r.seconds}s)${r.cut_short ? ' · stopped early, it was taking too long' : ''}. Found ${r.matches.length} of ${r.matches.length + r.unmatched.length}.</div></div>`;
-    if (test) h += `<div class="sec delbar" style="background:#1E2A44;color:var(--text)">First time: DJ Library relinks <b>one</b> track as a test. After you Sync, check it in rekordbox; once you confirm it works, the rest unlock.</div>`;
+    if (test) h += `<div class="sec delbar" style="background:#1E2A44;color:var(--text)">First time: re:crate relinks <b>one</b> track as a test. After you Sync, check it in rekordbox; once you confirm it works, the rest unlock.</div>`;
     h += `<div class="sec" style="max-height:52vh;overflow:auto">`;
     for (const x of r.matches) {
       const on = pick.has(x.id), opts = x.options.length > 1 ? `<select data-opt="${esc(x.id)}">${x.options.map((o) => `<option value="${esc(o)}"${o === (pick.get(x.id) || x.new) ? ' selected' : ''}>${esc(shortPath(o))}</option>`).join('')}</select>` : `<span class="mono">${esc(shortPath(x.new))}</span>`;
@@ -1577,7 +1578,7 @@ function lkMatch(t, x, src) {
   const title = baseTitle(t.title) === baseTitle(x.title);
   return artist && title ? (mixOf(t.title) === loose(x.mix || 'original mix') ? 2 : 1) : 0;
 }
-// In DJ Library's own Mac window, Beatport is looked up by a hidden browser tab (gets past Beatport's bot check);
+// In re:crate's own Mac window, Beatport is looked up by a hidden browser tab (gets past Beatport's bot check);
 // elsewhere (the Chrome fallback) the app asks Beatport directly.
 const nativeBP = () => !!(window.__djlibNative && window.__djlibNative.beatport && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.djlib);
 const bpWait = new Map(); let bpSeq = 0;
@@ -2296,7 +2297,7 @@ function openCueMenu(cx, cy, at, why) {
     if (b.dataset.set) setCue(b.dataset.set, at, true); else if (b.dataset.del) setCue(b.dataset.del, null); else if (b.dataset.sugg) addSuggested();
     else if (b.dataset.playat) { if (waveId !== playingId) playTrack(waveId, at); else { audio.currentTime = at; if (audio.paused) audio.play(); } } });
 }
-// ---- drop markers: ▲ at every drop DJ Library found; click one to put a cue exactly there
+// ---- drop markers: ▲ at every drop re:crate found; click one to put a cue exactly there
 function dropAt(x, width) {
   const dur = waveDur() || (W && W.dur); if (!W || !dur || !W.suggest) return null;
   const ds = (W.suggest.drops || []).map((d) => ({...d, x:d.t / dur * width})).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x));
@@ -2514,7 +2515,7 @@ function openSettings() {
       const tg = (k, label, help) => `<div class="krow"><span>${label}${help ? `<div class="help">${help}</div>` : ''}</span><span class="kkeys"><button class="stog" data-gtog="${k}" aria-pressed="${!!gcfg[k]}">${gcfg[k] ? 'On' : 'Off'}</button></span></div>`;
       const num = (k, label, unit) => `<div class="krow"><span>${label}</span><span class="kkeys"><input data-gnum="${k}" type="number" min="0" value="${gcfg[k]}" style="width:72px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> ${unit}</span></div>`;
       h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Grab (Spotify → Nicotine+)</div>
-        <div class="krow"><span>Hotkey<div class="help">Grabs what's playing on Spotify, from any app, while DJ Library is open.</div></span><span class="kkeys">${ghRec ? '<span class="kbd big">Press the keys… (Esc cancels)</span>' : `<button class="kbd big" id="ghot" title="Click, then press a new combo">${esc(prettyCombo(gcfg.hotkey))}</button>`}</span></div>
+        <div class="krow"><span>Hotkey<div class="help">Grabs what's playing on Spotify, from any app, while re:crate is open.</div></span><span class="kkeys">${ghRec ? '<span class="kbd big">Press the keys… (Esc cancels)</span>' : `<button class="kbd big" id="ghot" title="Click, then press a new combo">${esc(prettyCombo(gcfg.hotkey))}</button>`}</span></div>
         ${fld('downloads', 'Download folder', 'Where Nicotine+ saves finished downloads (Nicotine+ → Preferences → Downloads).')}
         <div class="krow" style="align-items:flex-start"><span>Also counts as “have it”<div class="help">Folders you move tracks to after downloading. ${gcfg.useCollection ? 'rekordbox’s collection always counts.' : ''}</div></span><span class="kkeys" style="flex-direction:column;align-items:flex-end;gap:4px">${gcfg.folders.map((f, i) => `<span class="kchip"><span class="kbd big" style="cursor:default;max-width:260px;overflow:hidden;text-overflow:ellipsis${gok[f] === false ? ';color:#FF8A80' : ''}" title="${esc(f)}${gok[f] === false ? ' (not connected)' : ''}">${esc(f)}</span><button class="kx" data-gfdel="${i}" aria-label="Remove folder">×</button></span>`).join('')}<span class="frow" style="gap:4px"><input id="gfnew" placeholder="/Volumes/Drive/Music" spellcheck="false" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"><button class="kadd" id="gfadd">+ folder</button></span></span></div>
         ${tg('useCollection', 'rekordbox’s collection counts as “have it”', '')}
@@ -2529,7 +2530,7 @@ function openSettings() {
         ${tg('switch_to_new_tab', 'Jump to each new search tab', '')}
         ${num('search_gap', 'Seconds between searches', '(Soulseek ignores searches sent too fast)')}</div>`;
     }
-    h += `<div class="sec"><div class="help" style="margin:0">DJ Library ${esc((UPD && UPD.current) || '')}${UPD && UPD.newer ? ` · <a href="${esc(UPD.url)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(UPD.latest)} is out ↗</a>` : UPD && UPD.packaged ? ` · <a href="${esc((UPD && UPD.url) || '#')}" target="_blank" rel="noopener" style="color:var(--muted)">All versions ↗</a>` : ''}</div></div>`;
+    h += `<div class="sec"><div class="help" style="margin:0">re:crate ${esc((UPD && UPD.current) || '')}${UPD && UPD.newer ? ` · <a href="${esc(UPD.url)}" target="_blank" rel="noopener" style="color:var(--accent)">${esc(UPD.latest)} is out ↗</a>` : UPD && UPD.packaged ? ` · <a href="${esc((UPD && UPD.url) || '#')}" target="_blank" rel="noopener" style="color:var(--muted)">All versions ↗</a>` : ''}</div></div>`;
     h += '<div class="sec"><div class="help" style="margin:0">Keyboard shortcuts: click a key to change it, × to remove it, + key to add another.</div></div>';
     if (recording) h += `<div class="sec rec">Press the new key for <b>${esc(recording.label)}</b>… <span class="help">Esc cancels</span></div>`;
     h += '<div class="sec"><div class="navh" style="padding:0 0 6px">Your shortcuts</div>';
@@ -2675,7 +2676,7 @@ $('#quitbtn').onclick = async () => {
   try { const r = await api('/api/quit', {}); audio.pause();
     const mac = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.djlib;
     if (mac) { mac.postMessage('quit'); return; }
-    document.body.innerHTML = `<div class="empty" style="padding-top:30vh;font-size:16px">DJ Library has stopped.${r.pending_saved ? '<br><span class="help">' + r.pending_saved + ' unsynced change' + (r.pending_saved === 1 ? ' is' : 's are') + ' saved for next time.</span>' : ''}<br><br><span class="help">You can close this window.</span></div>`;
+    document.body.innerHTML = `<div class="empty" style="padding-top:30vh;font-size:16px">re:crate has stopped.${r.pending_saved ? '<br><span class="help">' + r.pending_saved + ' unsynced change' + (r.pending_saved === 1 ? ' is' : 's are') + ' saved for next time.</span>' : ''}<br><br><span class="help">You can close this window.</span></div>`;
   } catch (e) { toast('Couldn’t quit: ' + e.message); }
 };
 async function openSync() {

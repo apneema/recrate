@@ -6,6 +6,6 @@ library_scan.json
 __pycache__/
 *.pyc
 .DS_Store
-DJ Library.app/Contents/MacOS/DJLibraryWindow*
+recrate.app/Contents/MacOS/recrateWindow*
 build/
 dist/

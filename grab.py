@@ -5,7 +5,7 @@ The wanted list and logs are plain text files in the grab folder, shared with th
   wanted.txt    time<TAB>artist<TAB>title<TAB>seconds   one line per grab (a requeue is a new line)
   .searched     lines the plugin has searched
   grab_log.txt  what the plugin downloaded / picked / couldn't find
-  config.json   folders and auto-download rules, written by DJ Library, read by the plugin
+  config.json   folders and auto-download rules, written by re:crate, read by the plugin
 Read-only on your music: never moves, renames or edits audio files.
 """
 import csv

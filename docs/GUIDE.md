@@ -1,4 +1,4 @@
-# DJ Library: the manual
+# re:crate: the manual
 
 Everything the app does, in the order you'll need it. Installing is in the [README](../README.md).
 
@@ -23,7 +23,7 @@ Everything the app does, in the order you'll need it. Installing is in the [READ
 
 ## Quick start
 
-1. Open **DJ Library** from the Dock. Your rekordbox collection appears.
+1. Open **re:crate** from the Dock. Your rekordbox collection appears.
 2. Click **Untagged** in the sidebar, then click the first track. It shows in the tag panel on the right.
 3. Press **Space** to listen. It starts at the drop (cue B) so you hear the important part.
 4. Press **1–8** for the mood, **⇧1 / ⇧3 / ⇧5** for energy, **C** to add a comment word, **P** to add it to a playlist.
@@ -34,11 +34,11 @@ Everything the app does, in the order you'll need it. Installing is in the [READ
 
 ## How it works
 
-- DJ Library **reads** your rekordbox library: tracks, playlists, cues, and rekordbox's analysis (waveform, beat grid, phrases).
+- re:crate **reads** your rekordbox library: tracks, playlists, cues, and rekordbox's analysis (waveform, beat grid, phrases).
 - Every change you make is **pending**: saved in the app straight away (it survives quitting), shown with an orange dot on the track, and counted in the top bar (*"12 changes not synced"*). rekordbox and your files are untouched.
 - **Sync** writes the pending changes into rekordbox's database, after backing it up. It also writes title, artist, genre, comment, stars and mood into the MP3 file's own tags as a second copy. Playlists and cues live only in rekordbox.
 - **⌘Z** undoes any change, as many steps back as you like, until you sync.
-- If you change something in rekordbox directly, DJ Library picks it up the next time you open it or press **Reload**.
+- If you change something in rekordbox directly, re:crate picks it up the next time you open it or press **Reload**.
 
 ---
 
@@ -190,11 +190,11 @@ In each group the copy worth keeping gets **⭐ keep**: the most hot cues, playl
 
 Deleting is pending like everything else (struck through, *deleting on sync*; ⌘Z or **Keep it** undoes). On **Sync** the track is removed from rekordbox together with its playlist entries and cues, so it doesn't show up as missing there, and its file is moved to the macOS **Trash**. Nothing is deleted for good until you empty the Trash, and rekordbox is backed up first.
 
-The first time, macOS may ask to let DJ Library control Finder (that's how files go to the Trash with *Put Back* working). Say OK.
+The first time, macOS may ask to let re:crate control Finder (that's how files go to the Trash with *Put Back* working). Say OK.
 
 **Before your first real clean-up**, run the one-time safety test: in Terminal,
 ```
-cd ~/Music/djlib
+cd ~/Music/recrate
 python3.13 tools/rbdupe.py check "Some Title"     # find a track that has a duplicate
 python3.13 tools/rbdupe.py remove <id>            # rekordbox closed; removes that copy only, file untouched
 # open rekordbox, check it's gone and nothing shows as missing, quit rekordbox
@@ -280,15 +280,15 @@ No key by default (add one in Settings): jump to cue A–D, add suggested cues, 
 
 ## Troubleshooting
 
-**"Can't play this file" / nothing plays.** macOS may be blocking the app from your external drive: System Settings → Privacy & Security → Files and Folders → DJ Library → turn on **Removable Volumes**. Also check the drive is plugged in.
+**"Can't play this file" / nothing plays.** macOS may be blocking the app from your external drive: System Settings → Privacy & Security → Files and Folders → re:crate → turn on **Removable Volumes**. Also check the drive is plugged in.
 
 **"<drive> isn't connected".** The drive your music is on isn't plugged in. Tagging still works; playback and file tags need the drive.
 
 **Sync says rekordbox is open.** Quit rekordbox completely (⌘Q), then click **Check again**.
 
-**It opened in a Chrome window instead of its own.** The window couldn't be built, usually because the Command Line Tools are missing (`xcode-select --install`). The reason is at the end of `~/Music/djlib/data/launcher.log`. Fix it and reopen; the app retries when it updates.
+**It opened in a Chrome window instead of its own.** The window couldn't be built, usually because the Command Line Tools are missing (`xcode-select --install`). The reason is at the end of `~/Music/recrate/data/launcher.log`. Fix it and reopen; the app retries when it updates.
 
-**Didn't update.** It only updates when it can reach GitHub within 5 seconds and when you haven't edited its files yourself. In Terminal: `cd ~/Music/djlib && git pull`.
+**Didn't update.** It only updates when it can reach GitHub within 5 seconds and when you haven't edited its files yourself. In Terminal: `cd ~/Music/recrate && git pull`.
 
 **Undo a sync.** Quit rekordbox. Open `~/Music/rb_backups/`, pick the folder from just before that sync (`djlib-YYYYMMDD-HHMMSS`), and copy its `master.db` over the one in `~/Library/Pioneer/rekordbox/`. Keep a copy of the current one first.
 
@@ -299,11 +299,11 @@ No key by default (add one in Settings): jump to cue A–D, add suggested cues, 
 ## Your data
 
 - Everything stays on your Mac. The app talks only to rekordbox's files, your music files, and GitHub (for updates). The 🔍 button opens Google in your browser.
-- Your settings and unsynced edits are in `~/Music/djlib/data/`. They're never uploaded and survive updates.
+- Your settings and unsynced edits are in `~/Music/recrate/data/`. They're never uploaded and survive updates.
 - Each sync keeps a rekordbox backup in `~/Music/rb_backups/` (last 10).
 
 ### Placing cues precisely
-- **▲ markers** along the bottom of the waveform are the drops DJ Library found. Click one to put cue A–D exactly on it.
+- **▲ markers** along the bottom of the waveform are the drops re:crate found. Click one to put cue A–D exactly on it.
 - Cues **snap** to beat 1 of the nearest bar, and to a phrase start when you're within a bar of one. Drag a flag with **⇧** for any bar, **⌥** for any beat.
 - While you **drag** a cue flag, a zoomed view of ±8 bars shows every bar number.
 - **⇧→ / ⇧←** jump the playhead phrase by phrase; press the set-cue key (⌥A…⌥D) when the drop hits.
