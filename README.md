@@ -13,7 +13,7 @@ A fast tagging app for a **rekordbox** library, on Mac and Windows. Set mood col
 
 Get the latest from the **[Releases page](https://github.com/apneema/recrate/releases)**:
 
-- **Mac** (Apple Silicon: M1 and newer): `recrate-…-mac.zip`. Unzip, drag **re:crate** to Applications. The first time, right-click it → **Open** → Open (it isn't signed by Apple). On macOS 15, if there's no Open button: System Settings → Privacy & Security → scroll down → **Open Anyway**.
+- **Mac** (Apple Silicon: M1 and newer, macOS 14 or newer): `recrate-…-mac.zip`. Unzip, drag **re:crate** to Applications. The first time, right-click it → **Open** → Open (it isn't signed by Apple). On macOS 15, if there's no Open button: System Settings → Privacy & Security → scroll down → **Open Anyway**.
 - **Windows**: `recrate-…-windows.zip`. Unzip it somewhere to keep (e.g. Documents), open the folder and double-click **recrate.exe**. If Windows says it protected your PC: **More info → Run anyway**. Right-click the exe → Pin to Start, to find it again.
 
 The first time it opens, a short setup asks what your mood colours and stars mean, your starter comment words, where Nicotine+ saves downloads, and installs the Nicotine+ plugin (then restart Nicotine+ and turn on **DJ Grab** in Preferences → Plugins). Everything can be changed later in **Settings**.

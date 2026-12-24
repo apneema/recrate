@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.31.1
+- **The Mac download opens on macOS 14 (Sonoma) and newer.** 1.31.0 crashed right away on anything older than macOS 15. The git copy was never affected.
+
 ## 1.31.0
 - **DJ Library is now re:crate**: new name and purple cue + play icon, in the app, window, menus, notifications and manual. Files and folders are called `recrate` (Mac file names can't hold a colon): `recrate.app`, `~/Music/recrate`, the repo `apneema/recrate`. Settings, unsynced edits and backups carry over. The window rebuilds itself once on the next launch.
 - **Make it yours**: the first time DJ Library opens on a new install, a setup screen asks what each of rekordbox's 8 mood colors means to you (name + description), what 1 / 3 / 5 stars mean, your starter comment words, whether to suggest hot cues, and (optionally) a Discogs token. Change any of it later in Settings → Moods, stars & starter words → Edit…, or Reset to defaults. Mood names show everywhere: the panel, sidebar, keyboard shortcuts and the mood written into the MP3. Existing installs skip the setup and keep today's names.

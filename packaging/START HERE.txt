@@ -2,6 +2,7 @@ re:crate: your rekordbox library, tagged fast + Spotify -> Nicotine+ grabbing
 ===========================================================================
 
 BEFORE YOU START
+- Mac: Apple Silicon (M1 or newer), macOS 14 or newer.
 - rekordbox 6 or 7, with your library already analysed.
 - Spotify and Nicotine+ (only needed for Grab and Spotify check).
 

@@ -14,6 +14,8 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest   # Apple Silicon
+    env:
+      MIN_MACOS: "14.0"      # oldest macOS the download runs on (the runner itself is much newer)
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -33,10 +35,11 @@ jobs:
           cp -R dist/recrate-server "$APP/Resources/server/"
           cp VERSION "$APP/Resources/VERSION"
           # the window, prebuilt (a git copy builds it on first launch instead)
-          xcrun swiftc -O -swift-version 5 -suppress-warnings "$APP/Resources/window/main.swift" -o "$APP/MacOS/recrateWindow"
+          xcrun swiftc -O -swift-version 5 -suppress-warnings -target "arm64-apple-macos$MIN_MACOS" "$APP/Resources/window/main.swift" -o "$APP/MacOS/recrateWindow"
           shasum "$APP/Resources/window/main.swift" | cut -c1-40 > "$APP/MacOS/recrateWindow.sum"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Add :CFBundleVersion string $VERSION" "$APP/Info.plist" || /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :LSMinimumSystemVersion $MIN_MACOS" "$APP/Info.plist"
           codesign --force --deep --sign - "out/recrate.app"
           cp "packaging/START HERE.txt" out/
           cd out && mkdir pkg && mv recrate.app "START HERE.txt" pkg/ && ditto -c -k pkg "recrate-$VERSION-mac.zip" && mv pkg/recrate.app .
@@ -44,6 +47,11 @@ jobs:
         run: |
           "out/recrate.app/Contents/Resources/server/recrate-server/recrate-server" --version
           test -x "out/recrate.app/Contents/MacOS/recrateWindow"
+      - name: Check it runs on older macOS
+        run: |
+          # every program and library inside must accept MIN_MACOS, or the app crashes on open there
+          find out/recrate.app -type f \( -perm +111 -o -name '*.so' -o -name '*.dylib' \) -print0 | xargs -0 -n 1 vtool -show-build 2>/dev/null \
+            | awk -v max="$MIN_MACOS" '/^[^ ].*:$/ {f=$0} $1=="minos" || ($1=="version" && old) {n++; if ($2+0 > max+0) {print f, "needs macOS", $2; bad=1}} {if ($1=="cmd") old=($2=="LC_VERSION_MIN_MACOSX")} END {print n+0, "files checked"; exit (bad || !n)}'
       - uses: actions/upload-artifact@v5
         with: { name: mac, path: "out/*.zip" }
 
