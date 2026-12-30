@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased (held for the next push)
+- **Sharper logo**: same purple, colon and play button, redrawn with softer corners, lighter dots and even spacing. In the app, the Mac and Windows icons and the browser tab.
 - **Tabs**: click an artist or genre in the list (or the ↗ next to it in the tag panel) to open everything by that artist or in that genre in a new tab. ⌘-click anything in the sidebar to open it in a tab, + for a new one. Each tab keeps its own search, filters, sort, place in the list and back / forward. ⌃Tab switches, ⌥W closes. An artist tab also finds their collabs.
 - **Rules**: a new button next to Filters. Build a search like “Genre has fewer than 5 songs”, add more rules and match all or any of them: genre, artist, title, label, comment, playlists, mood, stars, BPM, key, plays, bitrate, date added. Genres and artists found this way are grouped, smallest first, with the song count next to the name.
 - **Browse… buttons for folders**: Settings → Grab (download folder, extra “have it” folders, Nicotine+ incomplete folder, grab folder) and the first-launch setup open your computer’s own folder picker, so you don’t have to type paths.
