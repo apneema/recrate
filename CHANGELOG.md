@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.31.3
 - **Sort by any column**: Playlists sorts now too. Click a heading for A–Z, again for Z–A, with an arrow showing which way. Capital letters no longer split the order, blanks go last, and the playlists on a song are listed A–Z. To filter by playlists, right-click the heading.
 
 ## 1.31.2
