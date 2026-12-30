@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (held for the next push)
+- **Sort by any column**: Playlists sorts now too. Click a heading for A–Z, again for Z–A, with an arrow showing which way. Capital letters no longer split the order, blanks go last, and the playlists on a song are listed A–Z. To filter by playlists, right-click the heading.
+
 ## 1.31.2
 - **Sharper logo**: same purple, colon and play button, redrawn with softer corners, lighter dots and even spacing. In the app, the Mac and Windows icons and the browser tab.
 - **Tabs**: click an artist or genre in the list (or the ↗ next to it in the tag panel) to open everything by that artist or in that genre in a new tab. ⌘-click anything in the sidebar to open it in a tab, + for a new one. Each tab keeps its own search, filters, sort, place in the list and back / forward. ⌃Tab switches, ⌥W closes. An artist tab also finds their collabs.

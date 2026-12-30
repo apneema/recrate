@@ -111,7 +111,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .cols{height:32px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--faint);border-bottom:1px solid var(--line)}
 .cols button{border:0;background:transparent;padding:0;text-align:left;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit}
 .scroll{flex:1;overflow:auto;position:relative;min-height:0}
-.cols button.nosort{cursor:context-menu}.cols button.filt{color:var(--text)}.cols button.filt::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text);margin-left:5px;vertical-align:1px}
+.cols button i{font-style:normal;margin-left:4px}.cols button.sorted{color:var(--text)}.cols button.filt{color:var(--text)}.cols button.filt::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--text);margin-left:5px;vertical-align:1px}
 #chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}#chips[hidden]{display:none}
 .chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px 0 10px;border-radius:12px;background:var(--field);border:1px solid #3A3F4A;color:var(--text);font-size:12px;white-space:nowrap}
 .chip b{font-weight:600;color:var(--muted)}.chip button{width:18px;height:18px;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer;line-height:1}.chip button:hover{color:var(--text);background:#3A3F4A}
@@ -300,7 +300,7 @@ button.navh:hover{color:var(--text2)}
       <div id="bulk" hidden></div><div id="chips" hidden></div>
       <div class="cols" role="row" title="Click to sort · right-click to filter">
         <span class="ck" id="ckall" role="checkbox" aria-checked="false" aria-label="Select all" title="Select all (⌘A)"></span><span></span>
-        <button data-sort="title" data-col="title">Track</button><button data-sort="artist" data-col="artist">Artist</button><button data-sort="genre" data-col="genre">Genre</button><button data-sort="bpm" data-col="bpm">BPM</button><button data-sort="key" data-col="key">Key</button><button data-sort="stars" data-col="stars">Stars</button><button data-sort="added" data-col="added">Added</button><button data-col="pl" class="nosort">Playlists</button><button data-sort="comment" data-col="comment">Comment</button>
+        <button data-sort="title" data-col="title">Track</button><button data-sort="artist" data-col="artist">Artist</button><button data-sort="genre" data-col="genre">Genre</button><button data-sort="bpm" data-col="bpm">BPM</button><button data-sort="key" data-col="key">Key</button><button data-sort="stars" data-col="stars">Stars</button><button data-sort="added" data-col="added">Added</button><button data-sort="pl" data-col="pl">Playlists</button><button data-sort="comment" data-col="comment">Comment</button>
       </div>
       <div class="scroll" id="scroll" tabindex="-1"><div id="fempty" class="help" hidden></div><div id="rows" style="position:relative"></div></div>
     </main>
@@ -862,7 +862,6 @@ function openColDrop(col, btn) {
 }
 const closeColDrop = () => { $('#cdrop').hidden = true; cdropCol = null; };
 document.querySelectorAll('.cols [data-col]').forEach((b) => b.addEventListener('contextmenu', (e) => { e.preventDefault(); openColDrop(b.dataset.col, b); }));
-$('.cols [data-col="pl"]').addEventListener('click', (e) => openColDrop('pl', e.currentTarget));   // no sort on this one, so a click filters too
 $('#cdrop').addEventListener('input', (e) => {
   if (e.target.id === 'cf-text') { colF[cdropCol] = e.target.value.trim(); applyFilters(); }
   else if (e.target.id === 'cf-days') { colF.added = Math.max(0, parseInt(e.target.value) || 0); applyFilters(); document.querySelectorAll('#cdrop [data-ca]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.ca === colF.added))); }
@@ -1193,9 +1192,15 @@ function refilter() {
   $('#dupall').hidden = filter.kind !== 'dupes' || !DUP().removable; $('#dupall').textContent = 'Clean up ' + DUP().removable + ' duplicate group' + (DUP().removable === 1 ? '' : 's') + '…';
   if (sortBy.key) {
     const k = sortBy.key, d = sortBy.dir;
-    const val = (t) => k === 'key' ? camelot(t.key).padStart(3, '0') : (k === 'title' ? t.title.toLowerCase() : k === 'artist' ? (t.artist + '\u0001' + t.title).toLowerCase() : t[k]);
-    ts = [...ts].sort((a, b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * d; });
+    const val = (t) => k === 'key' ? camelot(t.key).padStart(3, '0').replace(/^0+$/, '') : k === 'pl' ? plNames(t).join(', ') : t[k];
+    const none = (x) => k !== 'stars' && (!x || !String(x).trim());   // blanks go last both ways
+    ts = ts.map((t) => ({t, x:val(t)})).sort((a, b) => {
+      const na = none(a.x), nb = none(b.x); if (na || nb) return na - nb;
+      const c = typeof a.x === 'number' && typeof b.x === 'number' ? a.x - b.x : AZ(String(a.x), String(b.x));
+      return (c || (k === 'artist' ? AZ(a.t.title, b.t.title) : 0)) * d;
+    }).map((r) => r.t);
   }
+  paintSort();
   const cr = countRule();   // "fewer than 5 songs": keep each genre / artist together, smallest first
   if (cr && !sortBy.key && !['added', 'dupes'].includes(filter.kind)) { const n = songCounts()[cr]; ts = [...ts].sort((a, b) => (n.get(a[cr]) || 0) - (n.get(b[cr]) || 0) || a[cr].localeCompare(b[cr])); }
   view = ts.map((t) => t.id);
@@ -1204,6 +1209,15 @@ function refilter() {
   $('#fempty').innerHTML = `No tracks to show · ${hiddenByF.toLocaleString()} hidden by this view's filters · <button class="golink" id="fshow">Show them</button>`;
   paintCount();
   renderRows();
+}
+const AZ = new Intl.Collator(undefined, {sensitivity:'base', numeric:true}).compare;   // A–Z, capitals don't matter, 2 before 10
+const plNames = (t) => t.pl.map(plName).sort(AZ);
+function paintSort() {
+  document.querySelectorAll('.cols [data-sort]').forEach((b) => {
+    const on = sortBy.key === b.dataset.sort; b.classList.toggle('sorted', on);
+    let i = b.querySelector('i'); if (!i) b.append(i = document.createElement('i'));
+    i.textContent = on ? (sortBy.dir > 0 ? '↑' : '↓') : '';
+  });
 }
 const goLink = (kind, v) => `<span class="go" data-go="${kind}" data-v="${esc(v)}" title="Open ${esc(v)} in a new tab">${esc(v)}</span>`;
 const artistLinks = (a) => (a || '').split(/(\s*,\s*)/).map((x, i) => i % 2 || !x.trim() ? esc(x) : goLink('artist', x.trim())).join('');
@@ -1216,7 +1230,7 @@ function renderRows() {
   for (let i = a; i < b; i++) {
     const t = byId.get(view[i]); if (!t) continue;
     const m = moodOf(t.color);
-    const pls = t.pl.map(plName).join(', ');
+    const pls = plNames(t).join(', ');
     html += `<div class="row${filter.kind === 'pl' && !t.pl.includes(filter.value) ? ' outpl' : ''}${t.remove ? ' gone' : ''}${selected.has(t.id) ? ' sel' : ''}${cursor === t.id ? ' cursor' : ''}" data-id="${esc(t.id)}" data-i="${i}" style="top:${i * ROW_H}px" role="row" aria-selected="${selected.has(t.id)}">
       <span class="ck" aria-hidden="true"></span><span class="bar" style="background:${m ? m.hex : '#2A2E37'}" title="${m ? esc(m.mood) : 'No mood'}"></span>
       <span class="cell"><span class="t1">${esc(t.title)}</span>${t.remove ? '<span class="dupb miss">deleting on sync</span>' : filter.kind === 'dupes' && DUP().byId.get(t.id) ? (() => { const pl = dupePlan(DUP().groups.get(DUP().key.get(t.id)) || []); return pl && pl.keep.id === t.id ? '<span class="dupb keep">⭐ keep</span>' : pl && pl.drop.includes(t) ? '<span class="dupb">duplicate</span>' : `<span class="dupb">${DUP().byId.get(t.id)}</span>`; })() : ''}${MISSING.has(t.id) ? '<span class="dupb miss">missing</span>' : ''}${filter.kind === 'pl' && !t.pl.includes(filter.value) ? '<span class="dupb">removed from this playlist</span>' : ''}${t.pending.length ? '<span class="pend" title="Not synced yet"></span>' : ''}<span class="t2"><br><span style="color:var(--muted)">${esc(t.artist)}</span></span></span>
