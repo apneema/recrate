@@ -252,6 +252,42 @@ def _spotify_window_title():
     return next((t for t in found if " - " in t), found[0] if found else "")
 
 
+def pick_folder(start="", prompt="Choose a folder"):
+    """Show the computer's own folder picker (this server runs on the user's machine). Returns a path, or None if cancelled."""
+    start = os.path.expanduser(start or "")
+    if not os.path.isdir(start):
+        start = str(Path.home())
+    try:
+        if sys.platform == "darwin":
+            q = lambda t: '"' + t.replace("\\", "\\\\").replace('"', '\\"') + '"'
+            script = (f"activate\nset f to choose folder with prompt {q(prompt)} default location (POSIX file {q(start)})\n"
+                      "return POSIX path of f")
+            r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=600)
+            p = r.stdout.strip()
+        elif os.name == "nt":
+            ps = ("Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog; "
+                  f"$d.Description = '{prompt.replace(chr(39), chr(39) * 2)}'; $d.SelectedPath = '{start.replace(chr(39), chr(39) * 2)}'; "
+                  "$d.ShowNewFolderButton = $true; $o = New-Object System.Windows.Forms.Form -Property @{TopMost = $true}; "
+                  "if ($d.ShowDialog($o) -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }")
+            r = subprocess.run(["powershell", "-NoProfile", "-STA", "-Command", ps], capture_output=True, text=True,
+                               timeout=600, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            p = r.stdout.strip()
+        else:
+            r = subprocess.run(["zenity", "--file-selection", "--directory", "--title", prompt, "--filename", start + "/"],
+                               capture_output=True, text=True, timeout=600)
+            p = r.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if not p:
+        return None
+    if len(p) > 1:
+        p = p.rstrip("/\\") or p
+    home = str(Path.home())
+    if p == home or p.startswith(home + os.sep):
+        p = "~" + p[len(home):]   # same style as the defaults
+    return p
+
+
 def notify(title, text):
     """A system notification (best effort)."""
     try:

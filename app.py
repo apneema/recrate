@@ -477,6 +477,8 @@ def grab_post(S, path, b):
     if path == "/api/grab/plugin":   # install / update the Nicotine+ plugin
         g.write_config()
         return {"plugin": G.install_plugin(g.dir, DATA / "backups")}
+    if path == "/api/grab/pickfolder":   # Browse…: the computer's own folder picker (waits for the person)
+        return {"path": G.pick_folder(str(b.get("start") or ""), str(b.get("prompt") or "Choose a folder")[:120])}
     if path == "/api/grab/paths":   # do these folders exist? (for the settings fields)
         return {p: os.path.isdir(os.path.expanduser(p)) for p in b.get("paths", [])[:30]}
     if path == "/api/spotify/check":

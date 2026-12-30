@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (held for the next push)
+- **Browse… buttons for folders**: Settings → Grab (download folder, extra “have it” folders, Nicotine+ incomplete folder, grab folder) and the first-launch setup open your computer’s own folder picker, so you don’t have to type paths.
+
 ## 1.31.1
 - **The Mac download opens on macOS 14 (Sonoma) and newer.** 1.31.0 crashed right away on anything older than macOS 15. The git copy was never affected.
 

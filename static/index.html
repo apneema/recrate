@@ -432,6 +432,10 @@ async function load(reload) {
 }
 
 // ---------------------------------------------------------------- Grab: Spotify → wanted list → Nicotine+ (DJ Grab plugin)
+async function browseFolder(start, prompt) {   // the computer's own folder picker, via the server (it runs on this computer)
+  try { return (await api('/api/grab/pickfolder', {start: start || '', prompt: prompt || 'Choose a folder'})).path || null; }
+  catch (e) { toast('Couldn’t open the folder picker. Type the path instead.'); return null; }
+}
 let UPD = null;   // {current, latest, newer, url}: a newer re:crate on GitHub?
 let GRABN = 0;   // songs on the list you don't have yet (sidebar count)
 const prettyCombo = (c) => (c || '').replace(/Cmd\+/g, '⌘').replace(/Ctrl\+/g, '⌃').replace(/Opt\+/g, '⌥').replace(/Shift\+/g, '⇧');
@@ -568,7 +572,7 @@ function openSetup(first) {
     <div class="sec"><div class="navh" style="padding:0 0 6px">Starter words <span class="help" style="text-transform:none;letter-spacing:0">suggested for comments before you've used any (comma separated)</span></div>
       <textarea id="svibes" rows="2" style="width:100%;box-sizing:border-box;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:6px 8px;font:inherit">${esc(f.vibes)}</textarea></div>
     <div class="sec"><div class="krow"><span>Suggested hot cues A–D<div class="help">On the drops the app finds (B on a drop, D on the big drop, A and C 32 bars before). Off: only the ▲ drop markers.</div></span><span class="kkeys"><button class="stog" data-scue="on" aria-pressed="${f.cue === 'on'}">On</button><button class="stog" data-scue="off" aria-pressed="${f.cue === 'off'}">Off</button></span></div>
-      ${first ? `<div class="krow" style="align-items:flex-start"><span>Grab: Spotify → Nicotine+<div class="help">Where Nicotine+ saves downloads (Nicotine+ → Preferences → Downloads). The hotkey and more are in Settings → Grab.</div></span><span class="kkeys" style="flex-direction:column;align-items:flex-end;gap:6px"><input id="sdl" placeholder="Download folder" spellcheck="false" style="${inp};width:260px"><button class="stog" id="splug">Install the Nicotine+ plugin</button></span></div>` : ''}
+      ${first ? `<div class="krow" style="align-items:flex-start"><span>Grab: Spotify → Nicotine+<div class="help">Where Nicotine+ saves downloads (Nicotine+ → Preferences → Downloads). The hotkey and more are in Settings → Grab.</div></span><span class="kkeys" style="flex-direction:column;align-items:flex-end;gap:6px"><span class="frow" style="gap:4px;flex-wrap:nowrap"><input id="sdl" placeholder="Download folder" spellcheck="false" style="${inp};width:200px"><button class="stog" id="sdlb">Browse…</button></span><button class="stog" id="splug">Install the Nicotine+ plugin</button></span></div>` : ''}
       <div class="krow"><span>Discogs token <span class="help">(optional, for 🔍 genre lookup)</span><div class="help">discogs.com → Settings → Developers → Generate new token</div></span><span class="kkeys"><input id="sdiscogs" value="${esc(f.discogs)}" placeholder="paste it here" style="${inp};width:220px"></span></div></div>
     <div class="ft">${first ? '<button class="btn" id="sskip">Skip for now</button>' : '<button class="btn" id="sskip">Cancel</button>'}<span style="flex:1"></span>${first ? '' : '<button class="kx" id="sreset" title="Put back the original moods, stars and words">Reset to defaults</button>'}<button class="btn primary" id="ssave">${first ? 'Start' : 'Save'}</button></div></div>`;
   document.body.appendChild(m);
@@ -580,6 +584,7 @@ function openSetup(first) {
   document.addEventListener('keydown', key, true);
   m.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'sdlb') { const i = m.querySelector('#sdl'); b.disabled = true; const p = await browseFolder(i.value.trim() || (gcfg && gcfg.downloads), 'Where Nicotine+ saves downloads'); b.disabled = false; if (p) i.value = p; return; }
     if (b.id === 'splug') { await saveGrab(); const r = await api('/api/grab/plugin', {}); b.textContent = r.plugin.installed ? 'Plugin installed ✓' : 'Couldn’t install it'; if (r.plugin.installed) toast('Restart Nicotine+, then turn on DJ Grab in Preferences → Plugins'); return; }
     if (b.dataset.scue) { f.cue = b.dataset.scue; m.querySelectorAll('[data-scue]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.scue === f.cue))); }
     else if (b.id === 'sskip') { if (first) await saveSettings({setupDone:true}); close(); }
@@ -2511,13 +2516,13 @@ function openSettings() {
       <div class="krow" style="align-items:flex-start"><span>Check against your own cues<div class="help">Compares each rule with the B and D cues you set yourself (up to 400 tracks). Read-only.</div><div id="ccres"></div></span><span class="kkeys"><button class="stog" id="cuecheck">Run check</button></span></div>
       <div class="krow"><span>“Recently added” covers the last</span><span class="kkeys"><input id="rdays" type="number" min="1" max="365" value="${L.settings.recentDays || 30}" style="width:64px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> days</span></div></div>`;
     if (gcfg) {
-      const fld = (k, label, help) => `<div class="krow"><span>${label}<div class="help">${help}</div></span><span class="kkeys"><input data-gset="${k}" value="${esc(gcfg[k])}" spellcheck="false" style="width:280px;height:28px;border-radius:6px;border:1px solid ${gok[gcfg[k]] === false ? '#FF8A80' : '#3A3F4A'};background:var(--field);color:var(--text);padding:0 8px">${gok[gcfg[k]] === false ? '<span class="help" style="color:#FF8A80">not found</span>' : ''}</span></div>`;
+      const fld = (k, label, help) => `<div class="krow"><span>${label}<div class="help">${help}</div></span><span class="kkeys"><span class="frow" style="gap:4px;flex-wrap:nowrap"><input data-gset="${k}" value="${esc(gcfg[k])}" spellcheck="false" style="width:240px;height:28px;border-radius:6px;border:1px solid ${gok[gcfg[k]] === false ? '#FF8A80' : '#3A3F4A'};background:var(--field);color:var(--text);padding:0 8px"><button class="stog" data-gbrowse="${k}" data-prompt="${esc(label)}">Browse…</button></span>${gok[gcfg[k]] === false ? '<span class="help" style="color:#FF8A80">not found</span>' : ''}</span></div>`;
       const tg = (k, label, help) => `<div class="krow"><span>${label}${help ? `<div class="help">${help}</div>` : ''}</span><span class="kkeys"><button class="stog" data-gtog="${k}" aria-pressed="${!!gcfg[k]}">${gcfg[k] ? 'On' : 'Off'}</button></span></div>`;
       const num = (k, label, unit) => `<div class="krow"><span>${label}</span><span class="kkeys"><input data-gnum="${k}" type="number" min="0" value="${gcfg[k]}" style="width:72px;height:26px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"> ${unit}</span></div>`;
       h += `<div class="sec"><div class="navh" style="padding:0 0 6px">Grab (Spotify → Nicotine+)</div>
         <div class="krow"><span>Hotkey<div class="help">Grabs what's playing on Spotify, from any app, while re:crate is open.</div></span><span class="kkeys">${ghRec ? '<span class="kbd big">Press the keys… (Esc cancels)</span>' : `<button class="kbd big" id="ghot" title="Click, then press a new combo">${esc(prettyCombo(gcfg.hotkey))}</button>`}</span></div>
         ${fld('downloads', 'Download folder', 'Where Nicotine+ saves finished downloads (Nicotine+ → Preferences → Downloads).')}
-        <div class="krow" style="align-items:flex-start"><span>Also counts as “have it”<div class="help">Folders you move tracks to after downloading. ${gcfg.useCollection ? 'rekordbox’s collection always counts.' : ''}</div></span><span class="kkeys" style="flex-direction:column;align-items:flex-end;gap:4px">${gcfg.folders.map((f, i) => `<span class="kchip"><span class="kbd big" style="cursor:default;max-width:260px;overflow:hidden;text-overflow:ellipsis${gok[f] === false ? ';color:#FF8A80' : ''}" title="${esc(f)}${gok[f] === false ? ' (not connected)' : ''}">${esc(f)}</span><button class="kx" data-gfdel="${i}" aria-label="Remove folder">×</button></span>`).join('')}<span class="frow" style="gap:4px"><input id="gfnew" placeholder="/Volumes/Drive/Music" spellcheck="false" style="width:220px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"><button class="kadd" id="gfadd">+ folder</button></span></span></div>
+        <div class="krow" style="align-items:flex-start"><span>Also counts as “have it”<div class="help">Folders you move tracks to after downloading. ${gcfg.useCollection ? 'rekordbox’s collection always counts.' : ''}</div></span><span class="kkeys" style="flex-direction:column;align-items:flex-end;gap:4px">${gcfg.folders.map((f, i) => `<span class="kchip"><span class="kbd big" style="cursor:default;max-width:260px;overflow:hidden;text-overflow:ellipsis${gok[f] === false ? ';color:#FF8A80' : ''}" title="${esc(f)}${gok[f] === false ? ' (not connected)' : ''}">${esc(f)}</span><button class="kx" data-gfdel="${i}" aria-label="Remove folder">×</button></span>`).join('')}<span class="frow" style="gap:4px;flex-wrap:nowrap;white-space:nowrap"><input id="gfnew" placeholder="/Volumes/Drive/Music" spellcheck="false" style="width:180px;height:28px;border-radius:6px;border:1px solid #3A3F4A;background:var(--field);color:var(--text);padding:0 8px"><button class="kadd" id="gfadd">+ folder</button><button class="stog" data-gbrowse="folders" data-prompt="A folder that counts as “have it”">Browse…</button></span></span></div>
         ${tg('useCollection', 'rekordbox’s collection counts as “have it”', '')}
         ${fld('incomplete', 'Nicotine+ incomplete folder', 'Unfinished downloads, so the list can say “downloading”.')}
         ${fld('dir', 'Grab folder', 'Where the grab list and logs live (shared with the Nicotine+ plugin).')}
@@ -2616,6 +2621,14 @@ function openSettings() {
     if (b.id === 'ghot') { ghRec = true; return draw(); }
     if (b.dataset.gtog) { gcfg[b.dataset.gtog] = !gcfg[b.dataset.gtog]; gdirty = dirty = true; return draw(); }
     if (b.dataset.gfdel) { gcfg.folders.splice(+b.dataset.gfdel, 1); gdirty = dirty = true; return draw(); }
+    if (b.dataset.gbrowse) {
+      const k = b.dataset.gbrowse, old = b.textContent; b.textContent = 'Choose in the window…'; b.disabled = true;
+      const p = await browseFolder(k === 'folders' ? (gcfg.folders[gcfg.folders.length - 1] || gcfg.downloads) : gcfg[k], b.dataset.prompt);
+      b.textContent = old; b.disabled = false;
+      if (!p) return;
+      if (k === 'folders') { if (!gcfg.folders.includes(p)) gcfg.folders.push(p); } else gcfg[k] = p;
+      gdirty = dirty = true; await checkPaths(); return draw();
+    }
     if (b.id === 'gfadd') { const v = $('#gfnew').value.trim(); if (!v) return; gcfg.folders.push(v); gdirty = dirty = true; await checkPaths(); return draw(); }
     if (b.id === 'gplugin') { if (gdirty) await api('/api/grab/settings', {grab:gcfg}); const r = await api('/api/grab/plugin', {}); gplug = r.plugin; toast('Plugin installed. Restart Nicotine+, then turn on DJ Grab in Preferences → Plugins'); return draw(); }
   });
